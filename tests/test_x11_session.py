@@ -10,10 +10,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-FRAMEWORK = next(path for path in (Path(os.environ.get('ISC_FUNCTIONS_DIR', '/nonexistent')),
-                                   ROOT.parent / 'linux_installation_scripts_functions',
-                                   Path.home() / 'projects/linux_installation_scripts_functions')
-                 if (path / 'component_loader.sh').is_file())
+FRAMEWORK = Path(os.environ.get('ISC_FUNCTIONS_DIR') or ROOT / '.installer-support')
 OBSERVED = '''# GDM configuration storage
 [daemon]
 AutomaticLoginEnable=true

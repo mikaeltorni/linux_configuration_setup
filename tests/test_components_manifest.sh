@@ -115,29 +115,11 @@ PY
 
 # Collect every function defined under lib/ so each component can be matched to a
 # real step function without needing the full runtime environment.
-# Component step functions live under lib/; the preflight hook may also be a
-# shared-framework helper (e.g. ensure_session_bus) from the sibling
-# linux_installation_scripts_functions checkout, so include those too.
-# Resolve the shared framework checkout the same way install.sh does: an
-# explicit override, then the sibling directory, then the projects folder (so
-# the suite also runs from a git worktree, where the sibling is one level up).
-isc_helpers_path() {
-  local root="$1" candidate
-  for candidate in "${ISC_FUNCTIONS_DIR:-}" \
-                   "$root/../linux_installation_scripts_functions" \
-                   "$root/../../linux_installation_scripts_functions" \
-                   "$HOME/projects/linux_installation_scripts_functions"; do
-    [ -n "$candidate" ] || continue
-    if [ -f "$candidate/installer_helpers.sh" ]; then
-      printf '%s\n' "$candidate/installer_helpers.sh"
-      return 0
-    fi
-  done
-  return 1
-}
-shared_helpers="$(isc_helpers_path "$SCRIPT_DIR" || true)"
+# Include framework-owned preflight hooks from the support package.
+isc_functions_dir="${ISC_FUNCTIONS_DIR:-$SCRIPT_DIR/.installer-support}"
+shared_helpers="$isc_functions_dir/installer_helpers.sh"
 lib_functions="$(grep -rhoE '^[a-zA-Z_][a-zA-Z0-9_]*\s*\(\)' \
-  "$SCRIPT_DIR"/lib/*.sh ${shared_helpers:+"$shared_helpers"} 2>/dev/null \
+  "$SCRIPT_DIR"/lib/*.sh "$shared_helpers" 2>/dev/null \
   | sed -E 's/\s*\(\)//' | sort -u)"
 
 echo ""
@@ -250,9 +232,6 @@ fi
 echo ""
 echo "--- --list-components is side-effect free and matches the manifest ---"
 tmp_home="$(mktemp -d)"
-# The isolated HOME hides the usual ~/projects fallback, so hand the installer
-# the framework checkout explicitly instead of letting it reach the network.
-isc_functions_dir="$(dirname "$(isc_helpers_path "$SCRIPT_DIR")")"
 list_out="$(HOME="$tmp_home" ISC_FUNCTIONS_DIR="$isc_functions_dir" \
   bash "$SCRIPT_DIR/install.sh" --list-components 2>/dev/null)"
 listed_ids="$(printf '%s\n' "$list_out" | awk -F'\t' 'NF{print $1}')"
