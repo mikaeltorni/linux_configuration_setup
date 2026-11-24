@@ -1,8 +1,27 @@
-# Linux Configuration Setup
+# Linux Configuration Setup — Ubuntu GNOME desktop configuration
 
-> Part of [installation_scripts](https://github.com/mikaeltorni/installation_scripts) — the master installer that orchestrates a productivity-focused Ubuntu 24.04 desktop setup (workspaces, hotkeys, window tiling, programming tools, and more). Tested on Ubuntu 24.04.4 LTS.
+Linux Configuration Setup is an Ubuntu GNOME desktop configuration installer for users who
+want repeatable appearance, autostart, Kitty, and tmux settings.
 
-GNOME desktop configuration, autostart applications, and system settings.
+[![Last commit: 2026-11-19](docs/badges/last-commit.svg)](https://github.com/mikaeltorni/linux_configuration_setup/commits/master) [![Commits in 30 days: 18 as of 2026-11-25](docs/badges/commit-activity.svg)](https://github.com/mikaeltorni/linux_configuration_setup/graphs/commit-activity) [![Open issues: 0 as of 2026-11-25](docs/badges/issues.svg)](https://github.com/mikaeltorni/linux_configuration_setup/issues)
+
+Activity snapshot from GitHub’s default branch on 2026-11-25.
+
+[Settings](#overview) · [Installation](#installation) · [Configuration](#environment-variables) · [Troubleshooting](#troubleshooting) · [Installer commands](#installer-lifecycle) · [MIT license](LICENSE.md)
+
+## Quick start
+
+Run as the target user in a GNOME desktop session. System components have separate sudo requirements.
+
+```bash
+bash install.sh --list-components
+bash install.sh --select dark_mode
+gsettings get org.gnome.desktop.interface color-scheme
+```
+
+The Ubuntu 24.04.5 GNOME 46 X11 workstation VM applied and detected the profile's GNOME, Kitty, and tmux defaults on two runs.
+
+[Installation Scripts](https://github.com/mikaeltorni/installation_scripts) can also run this installer as part of the Ubuntu setup chain.
 
 Installer run logs and Python helper diagnostics are written to the
 repository-local `.log/` directory.
@@ -43,7 +62,7 @@ This repository configures the GNOME desktop environment after base packages are
 - **Autostart applications**: Spotify, GitKraken, SmartGit, EasyEffects, and Kitty
 - **Seagate disks**: Mount present volumes whose labels start with `Seagate` at graphical login through UDisks, using the same `/media/$USER/<label>` path as Files. Missing disks are skipped.
 - **App workspace rules** are installed by `linux_workspaces_setup`, the sole owner of `app-rules@local`.
-- **Active-monitor placement**: Installs `~/.local/bin/pin-window-to-active-monitor.sh`, a runtime helper that moves a window to the monitor containing the mouse pointer. The open-kitty-and-sort hotkey (`linux_hotkey_window_tools`) calls it so newly-launched kitty windows stay on the active monitor even when the workspace is crowded and GNOME would have placed them on a different display.
+- **Active-monitor placement**: Uses the standalone owner when available, with a bundled fallback. Both paths install `~/.local/bin/pin-window-to-active-monitor.sh`, a runtime helper that moves a window to the monitor containing the mouse pointer. The open-kitty-and-sort hotkey (`linux_hotkey_window_tools`) calls it so newly-launched kitty windows stay on the active monitor even when the workspace is crowded and GNOME would have placed them on a different display.
 - **UV package manager**: Install astral.sh/uv, deploy the global rolling 24-hour supply-chain cutoff, and disable GUI autostart
 - **tmux defaults with full chat history**: Deploy `configs/tmux/.tmux.conf` to
   the target user's home with tmux's maximum accepted history limit
