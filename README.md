@@ -3,9 +3,9 @@
 Linux Configuration Setup is an Ubuntu GNOME desktop configuration installer for users who
 want repeatable appearance, autostart, Kitty, and tmux settings.
 
-[![Last commit: 2026-11-19](docs/badges/last-commit.svg)](https://github.com/mikaeltorni/linux_configuration_setup/commits/master) [![Commits in 30 days: 18 as of 2026-11-25](docs/badges/commit-activity.svg)](https://github.com/mikaeltorni/linux_configuration_setup/graphs/commit-activity) [![Open issues: 0 as of 2026-11-25](docs/badges/issues.svg)](https://github.com/mikaeltorni/linux_configuration_setup/issues)
-
-Activity snapshot from GitHub’s default branch on 2026-11-25.
+[![Last commit](https://img.shields.io/github/last-commit/mikaeltorni/linux_configuration_setup)](https://github.com/mikaeltorni/linux_configuration_setup/commits/master)
+[![Commit activity](https://img.shields.io/github/commit-activity/m/mikaeltorni/linux_configuration_setup)](https://github.com/mikaeltorni/linux_configuration_setup/graphs/commit-activity)
+[![Issues](https://img.shields.io/github/issues/mikaeltorni/linux_configuration_setup)](https://github.com/mikaeltorni/linux_configuration_setup/issues)
 
 [Settings](#overview) · [Installation](#installation) · [Configuration](#environment-variables) · [Troubleshooting](#troubleshooting) · [Installer commands](#installer-lifecycle) · [MIT license](LICENSE.md)
 
@@ -21,8 +21,6 @@ gsettings get org.gnome.desktop.interface color-scheme
 
 The Ubuntu 24.04.5 GNOME 46 X11 workstation VM applied and detected the profile's GNOME, Kitty, and tmux defaults on two runs.
 
-[Installation Scripts](https://github.com/mikaeltorni/installation_scripts) can also run this installer as part of the Ubuntu setup chain.
-
 Installer run logs and Python helper diagnostics are written to the
 repository-local `.log/` directory.
 
@@ -35,8 +33,7 @@ any sibling setup repository.
   `.installer-support/`, with its license and verifiable source manifest.
   Framework discovery works offline without a private checkout or credentials.
 
-See the full cross-repository map in
-[installation_scripts/DEPENDENCIES.md](https://github.com/mikaeltorni/installation_scripts/blob/master/DEPENDENCIES.md).
+[Active Monitor Placement](https://github.com/mikaeltorni/linux_active_monitor_placement) owns the standalone pointer-monitor extension. [Linux Workspaces Setup](https://github.com/mikaeltorni/linux_workspaces_setup) owns workspace rules.
 
 ## Overview
 
@@ -353,7 +350,7 @@ MIT
 ## Component selection
 
 This repository's `install.sh` participates in the shared installer
-component menu (see the [`installation_scripts`](https://github.com/mikaeltorni/installation_scripts)
+component menu (see the `installation_scripts`
 master installer). Run standalone, it offers an interactive submenu on a
 terminal; the master installer drives it non-interactively.
 
@@ -464,6 +461,28 @@ You are solely responsible for determining whether this software is suitable, sa
 The authors and copyright holders make no guarantees regarding security, reliability, availability, correctness, compliance, non-infringement, or fitness for any particular purpose.
 
 This notice is intended to clarify the nature of the project and does not impose additional restrictions beyond the MIT License.
+
+## Ubuntu GNOME desktop configuration FAQ
+
+### How do I apply only the GNOME dark color scheme?
+
+Run `bash install.sh --select dark_mode` as the desktop user. Read the current setting with `gsettings get org.gnome.desktop.interface color-scheme`.
+
+### Can this installer configure Kitty and tmux separately?
+
+Yes. List the options using `bash install.sh --list-components` and select `kitty_defaults` or `tmux_defaults` for the corresponding configuration.
+
+### When do GDM login changes take effect?
+
+The X11 login component updates the login configuration for the next session. Save your work and use your normal login process when you are ready to switch.
+
+### Which steps require sudo?
+
+User-level GNOME, Kitty, and tmux settings run under the desktop user. System components such as the GDM login configuration require the privileges described in Installation.
+
+### Where are installer and helper logs?
+
+Look in the checkout’s `.log/` directory. Review the run associated with the component you applied.
 
 ## Installer lifecycle
 
