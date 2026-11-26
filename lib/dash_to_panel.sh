@@ -178,14 +178,27 @@ d2p_uninstall_login_reapply() {
 
 # configure_dash_to_panel - install (if needed), enable, disable Ubuntu Dock, and
 # apply the panel dconf defaults. Component entry point.
+# Parameters: none. Returns: zero on success, one if the panel cannot be installed or configured.
 configure_dash_to_panel() {
+  printf 'parameters=none\n' >&2
   msg "Configuring Dash-to-Panel"
   # Always keep a user-owned source copy: this installer cannot safely patch a
   # root-owned system extension during a normal sudo-free configuration run.
-  d2p_local_source_installed || d2p_download_install
+  if ! d2p_local_source_installed; then
+    d2p_download_install || true
+  fi
   if ! d2p_local_source_installed; then
     msg "Dash-to-Panel install failed; leaving Ubuntu Dock enabled."
-    return 0
+    printf '1\n' >&2
+    return 1
+  fi
+  # Per-monitor positions are JSON text. An empty map makes every monitor
+  # use the bottom fallback, including monitors attached after setup.
+  if ! run_as_target dconf write /org/gnome/shell/extensions/dash-to-panel/panel-position "'BOTTOM'" ||
+     ! run_as_target dconf write /org/gnome/shell/extensions/dash-to-panel/panel-positions "'{}'"; then
+    msg "Could not set the bottom Dash-to-Panel layout."
+    printf '1\n' >&2
+    return 1
   fi
   # Time-boxed, backgrounded D-Bus toggles so a slow/unresponsive shell can never
   # block the installer; persistent state is set via gsettings below.
@@ -195,6 +208,7 @@ configure_dash_to_panel() {
   d2p_reapply_enabled_state
   if ! d2p_install_login_reapply; then
     msg "Dash-to-Panel login re-apply hook failed to install; panel may not survive reboot."
+    printf '1\n' >&2
     return 1
   fi
   
@@ -208,18 +222,13 @@ configure_dash_to_panel() {
   run_as_target dconf write /org/gnome/shell/extensions/dash-to-panel/stockgs-keep-top-panel false || true
   run_as_target dconf write /org/gnome/shell/extensions/dash-to-panel/show-activities-button false || true
   
-  # Configure bottom panel position for shutdown/date controls integration
-  run_as_target dconf write /org/gnome/shell/extensions/dash-to-panel/panel-position "'BOTTOM'" || true
-  run_as_target dconf write /org/gnome/shell/extensions/dash-to-panel/panel-positions "{'0': 'BOTTOM'}" || true
-  # Verify bottom panel is actually applied
-  run_as_target sleep 2 && gsettings get org.gnome.shell.extensions.dash-to-panel panel-position 2>/dev/null || true
-  
   # Enable system-status integration in dash-to-panel layout (shutdown, date, calendar)  
   run_as_target dconf write /org/gnome/shell/extensions/dash-to-panel/show-app-menu false || true
   run_as_target dconf write /org/gnome/shell/extensions/dash-to-panel/system-status-position "'right'" || true
   
   # Configure app menu position (left side for shutdown, date controls)  
   run_as_target dconf write /org/gnome/shell/extensions/dash-to-panel/app-menu-position "'left'" || true
+  printf '0\n' >&2
 }
 
 # detect_dash_to_panel - true when Dash-to-Panel is deployed and is the active
