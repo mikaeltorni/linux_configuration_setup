@@ -10,6 +10,8 @@
 #   - configure_uv_autostart(): Install the UV package manager (no GUI autostart).
 #   - configure_app_rules_extension(): Retired compatibility entrypoint; owner is linux_workspaces_setup.
 
+FAVORITES_STATE_FILE="$TARGET_HOME/.local/state/linux-configuration-setup-favorites"
+
 # detect_terminal_desktop — Detect the preferred installed terminal emulator.
 #   Args: none.
 #   Returns: 0 and prints the matching .desktop id, or "kitty.desktop" as a
@@ -28,7 +30,7 @@ detect_terminal_desktop() {
 #   Args: $@ — candidate desktop ids. Returns: 0.
 first_existing_desktop() { log "debug" "first_existing_desktop: $*"; find_desktop_entry "$@" || true; }
 
-# favorite_app_candidate_groups — Emit the default dock favourite candidate
+# favorite_app_candidate_groups — Emit the dock favourite candidate
 #   groups owned by linux_installations_setup. Each printed line is one app's
 #   comma-separated .desktop id alternatives, in installations_setup's declared
 #   order. linux_installations_setup is the single source of truth for which
@@ -36,10 +38,11 @@ first_existing_desktop() { log "debug" "first_existing_desktop: $*"; find_deskto
 #   `--list-favorite-components` contract so a standalone configuration run
 #   reproduces the exact list the master installer forwards as
 #   SELECTED_FAVORITE_APPS — no duplicated app list is maintained here.
-#   Args: none. Output: newline-separated candidate groups (empty when the
-#   installations_setup checkout cannot be located).
+# Parameters: $1 - "default" for default-on groups, omitted for all groups.
+# Returns: zero, with newline-separated candidate groups on stdout.
 favorite_app_candidate_groups() {
-  local lib_dir install_sh
+  printf 'mode=%s\n' "${1:-all}" >&2
+  local mode="${1:-all}" lib_dir install_sh status=0
   lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   for install_sh in "${LIS_INSTALL_SH:-}" \
                     "$lib_dir/../../linux_installations_setup/install.sh" \
@@ -47,10 +50,12 @@ favorite_app_candidate_groups() {
     [ -n "$install_sh" ] && [ -f "$install_sh" ] || continue
     log "debug" "favorite_app_candidate_groups: sourcing $install_sh --list-favorite-components"
     bash "$install_sh" --list-favorite-components 2>/dev/null \
-      | awk -F'\t' 'NF>=2 && $2!=""{print $2}'
-    return 0
+      | awk -F'\t' -v mode="$mode" '$2 != "" && (mode == "all" || $3 == "on" || $3 == "") {print $2}' || status=$?
+    printf '%s\n' "$status" >&2
+    return "$status"
   done
   log "debug" "favorite_app_candidate_groups: no linux_installations_setup checkout found"
+  printf '0\n' >&2
   return 0
 }
 
@@ -99,11 +104,13 @@ configure_favorites() {
   managed_reconcile_ids="${managed_reconcile_ids:+$managed_reconcile_ids,}org.gnome.SystemMonitor.desktop"
 
   # add_favorite — Append the first installed candidate to the FAVORITES list.
-  #   Args: $@ — candidate desktop ids. Returns: 0.
+  # Parameters: $@ - candidate desktop IDs. Returns: zero.
   add_favorite() {
+    printf 'candidates=%s\n' "$*" >&2
     local entry
     entry="$(first_existing_desktop "$@")"
     [ -n "${entry:-}" ] && FAVORITES+=("$entry")
+    printf '0\n' >&2
     return 0  # never fail the caller under set -e when an app is absent
   }
 
@@ -147,7 +154,7 @@ configure_favorites() {
       _candidates=()
       IFS=', ' read -r -a _candidates <<<"$candidate_group"
       [ "${#_candidates[@]}" -gt 0 ] && add_favorite "${_candidates[@]}"
-    done < <(favorite_app_candidate_groups)
+    done < <(favorite_app_candidate_groups default)
   fi
 
   # Allow the user to fully customize the dock favorites. The default offered is
@@ -167,6 +174,7 @@ configure_favorites() {
   # Split on commas and whitespace, scoping IFS to just this read.
   FAVORITES=()
   IFS=', ' read -r -a FAVORITES <<<"$resolved"
+  local -a required_favorites=("${FAVORITES[@]}")
 
   if [ "$favorites_manual_override" = "0" ] && [ -n "$managed_reconcile_ids" ]; then
     local current_raw managed_entry preserved_entry merged_entry
@@ -196,12 +204,25 @@ configure_favorites() {
     log "info" "Reconciled dock favorites: preserved ${#preserved[@]} unmanaged entries"
   fi
 
+  local result=0
   if [ "${#FAVORITES[@]}" -gt 0 ]; then
-    user_gsettings set org.gnome.shell favorite-apps "$(join_as_gsettings_array "${FAVORITES[@]}")"
+    local pending
+    if run_as_target mkdir -p "${FAVORITES_STATE_FILE%/*}" &&
+       pending="$(run_as_target mktemp "$FAVORITES_STATE_FILE.XXXXXXXX")"; then
+      if printf '%s\n' "${required_favorites[@]}" | run_as_target tee "$pending" >/dev/null &&
+         user_gsettings set org.gnome.shell favorite-apps "$(join_as_gsettings_array "${FAVORITES[@]}")" &&
+         run_as_target mv -f -- "$pending" "$FAVORITES_STATE_FILE"; then
+        result=0
+      else
+        result=$?
+        run_as_target rm -f -- "$pending"
+      fi
+    else
+      result=$?
+    fi
   else
     msg "No favorites were found to set (no matching desktop files)"
   fi
-  local result=$?
   printf '%s\n' "$result"
   return "$result"
 }

@@ -255,17 +255,19 @@ cat >"$LIS_STUB" <<'STUB'
 printf 'obs\tcom.obsproject.Studio.desktop\n'
 printf 'remote_desktop\torg.remmina.Remmina.desktop,remmina.desktop\n'
 printf 'baobab\torg.gnome.baobab.desktop\ton\n'
+printf 'vlc\tvlc.desktop\toff\n'
 STUB
 chmod +x "$LIS_STUB"
 touch "$TARGET_HOME/.local/share/applications/org.remmina.Remmina.desktop"
 touch "$TARGET_HOME/.local/share/applications/com.obsproject.Studio.desktop"
 touch "$TARGET_HOME/.local/share/applications/org.gnome.baobab.desktop"
 touch "$TARGET_HOME/.local/share/applications/org.gnome.SystemMonitor.desktop"
+touch "$TARGET_HOME/.local/share/applications/vlc.desktop"
 LIS_INSTALL_SH="$LIS_STUB" configure_favorites </dev/null
 if grep -q "org.remmina.Remmina.desktop" "$GSETTINGS_CALL_LOG" && \
    grep -q "com.obsproject.Studio.desktop" "$GSETTINGS_CALL_LOG" && \
    grep -q "org.gnome.baobab.desktop" "$GSETTINGS_CALL_LOG" && \
-   ! grep -q "org.gnome.SystemMonitor.desktop" "$GSETTINGS_CALL_LOG"; then
+   ! grep -Eq 'org.gnome.SystemMonitor.desktop|vlc.desktop' "$GSETTINGS_CALL_LOG"; then
   pass "configure_favorites builds the default dock from installations_setup and omits System Monitor"
 else
   fail "configure_favorites builds the default dock from installations_setup and omits System Monitor"
