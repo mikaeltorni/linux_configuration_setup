@@ -330,11 +330,14 @@ This repo is run **after** `linux_installations_setup` has cloned it. It require
   `~/.local/state/linux-configuration-setup/selected-app-autostart.list`. Pass
   the complete managed superset whenever you want cleared `[S]` markers to
   actually remove launchers.
-- Log out and back in before testing GNOME Shell extension code changes.
+- On X11, load newly installed GNOME Shell extension code with the in-place
+  `Alt+F2` → `r` reload. On Wayland, activation requires a new graphical login.
 - PWAs (Monkeytype, ChatGPT, Claude, etc.) are installed manually from Chrome — this repo no longer creates their desktop entries, icons, or autostart files. Once you have installed a PWA, the `app-rules@local` extension assigns its window to the mapped workspace. Monkeytype is excluded from pointer-monitor placement so that pin can keep it on monitor 2. If a PWA does not land on its workspace, verify the extension is enabled and that the PWA's window class matches a rule.
-- Dash-to-Panel is configured with one isolated panel per monitor. Its pinned
-  v73 source is patched during installation so a new window launched from a
-  panel icon is explicitly moved to that panel's monitor. A user systemd
+- `bash install.sh --select dash_to_panel` installs the pinned v73 release
+  and configures an isolated bottom panel on each monitor. Reconfigure with
+  `bash install.sh --reconfigure dash_to_panel` to restore the bottom default
+  and clear per-monitor position overrides. A failed download returns an error
+  before the installer changes the active dock. A user systemd
   oneshot (`dash-to-panel-reapply.service`, pulled in by
   `graphical-session-pre.target`) re-applies enablement at every graphical
   login: it clears `org.gnome.shell disable-user-extensions`, keeps
