@@ -430,6 +430,12 @@ D2P_UNIT="$TARGET_HOME/.config/systemd/user/dash-to-panel-reapply.service"
 run_as_target() { d2p_log_run_as_target "$D2P_CONFIGURE_LOG" "$@"; }
 configure_dash_to_panel </dev/null
 assert_file_contains "$D2P_CONFIGURE_LOG" \
+  "dconf write /org/gnome/shell/extensions/dash-to-panel/panel-position 'BOTTOM'" \
+  "configure_dash_to_panel sets the bottom fallback"
+assert_file_contains "$D2P_CONFIGURE_LOG" \
+  "dconf write /org/gnome/shell/extensions/dash-to-panel/panel-positions '{}'" \
+  "configure_dash_to_panel stores valid JSON text and clears old position overrides"
+assert_file_contains "$D2P_CONFIGURE_LOG" \
   "gsettings set org.gnome.shell disable-user-extensions false" \
   "configure_dash_to_panel enables user extensions globally"
 assert_file_contains "$D2P_CONFIGURE_LOG" \
@@ -497,6 +503,29 @@ assert_file_contains "$D2P_UNINSTALL_LOG" \
 assert_file_contains "$D2P_UNINSTALL_LOG" \
   "gsettings set org.gnome.shell enabled-extensions ['ubuntu-dock@ubuntu.com']" \
   "uninstall_dash_to_panel restores Ubuntu Dock"
+
+# Simulate an unavailable archive before any session settings can be changed.
+if (
+  # Parameters: none. Returns: one to simulate a failed archive download.
+  d2p_download_install() {
+    printf 'parameters=none\n' >&2
+    printf '1\n' >&2
+    return 1
+  }
+  # Parameters: arguments - target command and its arguments. Returns: zero.
+  run_as_target() {
+    printf 'arguments=%s\n' "$*" >&2
+    printf '%s\n' "$*" >>"$TARGET_HOME/d2p-failed-download.log"
+    printf '0\n' >&2
+  }
+  configure_dash_to_panel
+); then
+  fail "configure_dash_to_panel reports a failed download as an installation error"
+else
+  pass "configure_dash_to_panel reports a failed download as an installation error"
+fi
+assert_file_missing "$TARGET_HOME/d2p-failed-download.log" \
+  "configure_dash_to_panel leaves the dock alone after a failed download"
 
 # configure_display_refresh: leftover Wayland VRR on X11 makes the NVIDIA X
 # driver walk every DFP ~16 times per second and drop mouse/keyboard events.
