@@ -30,7 +30,24 @@ detect_passwordless_keyring() { [ -d "$TARGET_HOME/.local/state/linux-configurat
 detect_dark_mode()         { [ "$(cfg_get org.gnome.desktop.interface color-scheme)" = "'prefer-dark'" ]; }
 detect_mouse_accel()       { [ "$(cfg_get org.gnome.desktop.peripherals.mouse accel-profile)" = "'flat'" ]; }
 detect_hide_hotplug_joysticks() { [ -f /etc/udev/rules.d/61-hide-crosswind-xorg.rules ] && [ -f /etc/X11/xorg.conf.d/91-ignore-hotplug-joysticks.conf ]; }
-detect_favorites()         { local v; v="$(cfg_get org.gnome.shell favorite-apps)"; [ -n "$v" ] && [ "$v" != "@as []" ] && [ "$v" != "[]" ]; }
+# Verify that the desktop still contains the pins selected by the installer.
+# Parameters: none. Returns: zero when the configured pins are present.
+detect_favorites() {
+  printf 'parameters=none\n' >&2
+  local live current expected status=1
+  if [[ -f "$FAVORITES_STATE_FILE" ]] && live="$(cfg_get org.gnome.shell favorite-apps)"; then
+    current="$(parse_gsettings_string_array "$live")"
+    status=0
+    while IFS= read -r expected; do
+      if [[ -n "$expected" ]] && ! grep -Fxq -- "$expected" <<<"$current"; then
+        status=1
+        break
+      fi
+    done < "$FAVORITES_STATE_FILE"
+  fi
+  printf '%s\n' "$status" >&2
+  return "$status"
+}
 detect_cursor_theme()      { local v; v="$(cfg_get org.gnome.desktop.interface cursor-theme)"; [ -n "$v" ] && [ "$v" != "'Adwaita'" ] && [ "$v" != "'Yaru'" ]; }
 detect_display_refresh()   { local v; v="$(cfg_get org.gnome.mutter experimental-features)"; [ -n "$v" ] && [ "$v" != "@as []" ] && [ "$v" != "[]" ]; }
 detect_autostart_apps()    { [ -f "$TARGET_HOME/.local/bin/autostart_apps.sh" ]; }
@@ -105,7 +122,17 @@ uninstall_hide_hotplug_joysticks() {
     note_sudo_required "rm -f /etc/udev/rules.d/61-hide-crosswind-xorg.rules /etc/X11/xorg.conf.d/91-ignore-hotplug-joysticks.conf"
   fi
 }
-uninstall_favorites()      { msg "Resetting dock favorites"; cfg_reset org.gnome.shell favorite-apps; }
+# Restore the desktop defaults and remove the recorded installer pins.
+# Parameters: none. Returns: status of resetting the live setting and removing the record.
+uninstall_favorites() {
+  printf 'parameters=none\n' >&2
+  local status=0
+  msg "Resetting dock favorites"
+  run_as_target gsettings reset org.gnome.shell favorite-apps &&
+    run_as_target rm -f -- "$FAVORITES_STATE_FILE" || status=$?
+  printf '%s\n' "$status" >&2
+  return "$status"
+}
 uninstall_cursor_theme()   { msg "Resetting cursor theme"; cfg_reset org.gnome.desktop.interface cursor-theme; }
 uninstall_display_refresh(){ msg "Resetting display experimental features"; cfg_reset org.gnome.mutter experimental-features; }
 uninstall_autostart_apps() { msg "Removing autostart apps helper"; run_as_target rm -f "$TARGET_HOME/.local/bin/autostart_apps.sh"; }
