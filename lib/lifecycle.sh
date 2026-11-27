@@ -87,6 +87,9 @@ detect_active_monitor_placement() {
 }
 detect_uv_setup()          { [ -x "$TARGET_HOME/.local/bin/uv" ] && [ -f "$TARGET_HOME/.config/uv/uv.toml" ] && [ ! -e "$TARGET_HOME/.config/autostart/uv-python.desktop" ]; }
 detect_tmux_defaults()     { [ -f "$TARGET_HOME/.tmux.conf" ]; }
+# Detect the idl idle display-off CLI helper deployed to the target's PATH dir.
+# Parameters: none. Returns: zero when ~/.local/bin/idl is executable.
+detect_idle_timeout()      { [ -x "$TARGET_HOME/.local/bin/idl" ]; }
 
 # --- Uninstall ---------------------------------------------------------------
 uninstall_rtc() {
@@ -196,6 +199,17 @@ uninstall_active_monitor_placement() {
 }
 uninstall_uv_setup()       { msg "Removing UV configuration"; run_as_target rm -f "$TARGET_HOME/.config/autostart/uv-python.desktop" "$TARGET_HOME/.config/uv/uv.toml"; }
 uninstall_tmux_defaults()  { msg "Removing tmux defaults"; run_as_target rm -f "$TARGET_HOME/.tmux.conf"; }
+# Remove the idl helper and reset the idle-delay it managed back to the GNOME
+# default, so the desktop no longer sleeps monitors on a timer.
+# Parameters: none. Returns: 0 (removal and reset are best-effort).
+uninstall_idle_timeout() {
+  printf 'parameters=none\n' >&2
+  msg "Removing idl helper and resetting idle display-off delay"
+  run_as_target rm -f "$TARGET_HOME/.local/bin/idl"
+  cfg_reset org.gnome.desktop.session idle-delay
+  printf '0\n' >&2
+  return 0
+}
 
 # uninstall_terminal_theme — Reset every key configure_terminal_dark_theme set.
 #   Each terminal is reset back to its own schema default (never to a second
