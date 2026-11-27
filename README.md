@@ -44,12 +44,10 @@ This repository configures the GNOME desktop environment after base packages are
 - **Prompt-free credentials**: passwordless GNOME Login keyring for automatic-login sessions
 - **Color scheme**: Dark by default; set `DESKTOP_COLOR_SCHEME=light` (or type `light` at the prompt) for light mode. `DESKTOP_GTK_THEME` / `DESKTOP_ICON_THEME` override the GTK/icon theme names
 - **Cursor theme**: Bundled Purple Cross by default; set `CURSOR_SOURCE_FILE=/path/to/your.cur` (or type a path) to build the theme from your own cursor image
-- **GNOME favorites**: Baseline desktop utilities without System Monitor pinned
-  by default, plus favorite metadata
-  published by application-owning repositories, including Baobab by default;
-  the master installer forwards selected rows as `SELECTED_FAVORITE_APPS` and
-  the complete managed set as `MANAGED_FAVORITE_APPS` so user-pinned PWAs and
-  other unrelated dock favourites survive config reloads
+- **GNOME favorites**: Pins installed baseline desktop utilities and the
+  default-on apps listed by Linux Installations Setup. System Monitor is
+  skipped. The master installer can pass selected and managed app IDs so
+  user-pinned PWAs and other unrelated favorites survive config reloads.
 - **Terminal themes**: Dark background/light text for Console, Ptyxis, GNOME Terminal
 - **Kitty defaults**: Window behavior and Ctrl+Backspace word deletion
 - **Optional Kitty input filter**: A default-on apostrophe-only `discard_event`
@@ -121,6 +119,7 @@ writes and mocks all service changes.
 | `DESKTOP_GTK_THEME` | _(auto)_ | Override the GTK theme name (`dark_mode` component) |
 | `DESKTOP_ICON_THEME` | `Yaru` | Override the icon theme name (`dark_mode` component) |
 | `FAVORITES_APPS` | _(installed apps)_ | Comma/space-separated `.desktop` ids for the dock (`favorites` component); full manual override |
+| `LIS_INSTALL_SH` | _(sibling Linux Installations Setup checkout)_ | Installer used to read favorite metadata when the package checkout has a different location |
 | `SELECTED_FAVORITE_APPS` | _(unset)_ | Internal master-installer handoff: comma/space-separated program-menu favourites merged with baseline dock entries |
 | `MANAGED_FAVORITE_APPS` | _(unset)_ | Internal master handoff: complete favourite-capable `.desktop` id set used to reconcile installer-owned dock entries while preserving unrelated favourites |
 | `SELECTED_STARTUP_APPS` | _(unset)_ | Internal master handoff: semicolon-separated selected launcher groups; pipe separates filename alternatives |
@@ -132,6 +131,20 @@ writes and mocks all service changes.
 These overrides are read from the environment on non-interactive runs (including
 the master installer); on an interactive terminal each prompts with its default
 pre-filled so you can edit or accept it.
+
+Apply favorites after the apps are installed, then read back the live pins:
+
+```bash
+bash install.sh --select favorites
+gsettings get org.gnome.shell favorite-apps
+bash install.sh --detect
+```
+
+`--detect` checks that the pins from the last successful favorites setup are
+still present. Extra pins and reordering are supported. Reapply with
+`bash install.sh --reconfigure favorites` to repair drift or register an
+older setup. `bash install.sh --uninstall favorites` resets GNOME's favorites
+and clears the recorded settings.
 
 The Kitty filter can be switched in place without running unrelated components:
 
