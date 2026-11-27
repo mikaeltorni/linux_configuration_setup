@@ -426,6 +426,30 @@ or none, and **Enter** installs the selection. Components:
 | `uv_setup` | UV package manager and supply-chain protection | on |
 | `tmux_defaults` | Tmux defaults with full chat history | on |
 | `dash_to_panel` | Dash-to-Panel layout (replaces Ubuntu Dock) | on |
+| `idle_timeout` | Idle display-off helper: `idl N` sleeps all monitors after N idle minutes, `idl 0` disables | on |
+
+### Idle display-off helper (`idl`)
+
+The `idle_timeout` component installs a small `idl` command into
+`~/.local/bin` (on `PATH`, no sudo required — it only writes the user's own
+GSettings). It controls GNOME's idle delay, after which all monitors sleep
+until mouse or keyboard input wakes them:
+
+```bash
+idl 20   # all monitors sleep after 20 idle minutes
+idl 5    # all monitors sleep after 5 idle minutes
+idl 0    # disable idle sleep (monitors never blank from inactivity)
+idl      # print the current idle delay
+```
+
+The delay is stored in `org.gnome.desktop.session idle-delay` (seconds), so
+`idl 20` writes `uint32 1200`. Uninstalling the component removes the helper
+and resets the key to the GNOME default.
+
+```bash
+bash install.sh --select idle_timeout
+bash install.sh --uninstall idle_timeout
+```
 
 ### Kitty Bash syntax highlighting
 
