@@ -107,7 +107,10 @@ assert_file_missing() {
 # lifecycle tests. Records every argv line, answers gsettings get from the D2P_*
 # fixtures, swallows systemctl/gnome-extensions/sleep/sh (no live session), and
 # executes the rest (install/rm/chmod) into TARGET_HOME.
+# Parameters: $1 - log path; remaining arguments - simulated target command.
+# Returns: exit status from the fixture or from the delegated file operation.
 d2p_log_run_as_target() {
+  printf 'arguments=%s\n' "$*" >&2
   local log_file="$1"
   shift
   printf '%s\n' "$*" >>"$log_file"
@@ -127,13 +130,30 @@ d2p_log_run_as_target() {
           "org.gnome.shell disable-user-extensions") D2P_DISABLE_USER_EXTENSIONS="${5:-}" ;;
         esac
       fi
+      printf '0\n' >&2
+      return 0
+      ;;
+    timeout)
+      case " $* " in
+        *'GetExtensionInfo '*)
+          printf '%s\n' "${D2P_SHELL_INFO:-}"
+          ;;
+        *'EnableExtension '*)
+          printf '(true,)\n'
+          ;;
+      esac
+      printf '0\n' >&2
       return 0
       ;;
     systemctl|gnome-extensions|sleep|sh|dconf)
+      printf '0\n' >&2
       return 0
       ;;
     *)
-      "$@"
+      local status=0
+      "$@" || status=$?
+      printf '%s\n' "$status" >&2
+      return "$status"
       ;;
   esac
 }
@@ -429,6 +449,7 @@ D2P_CONFIGURE_LOG="$TARGET_HOME/d2p-configure.log"
 D2P_HELPER="$TARGET_HOME/.local/libexec/linux-configuration-setup/reapply-dash-to-panel"
 D2P_UNIT="$TARGET_HOME/.config/systemd/user/dash-to-panel-reapply.service"
 >"$D2P_CONFIGURE_LOG"
+D2P_SHELL_INFO="({'state': <1.0>},)"
 run_as_target() { d2p_log_run_as_target "$D2P_CONFIGURE_LOG" "$@"; }
 configure_dash_to_panel </dev/null
 assert_file_contains "$D2P_CONFIGURE_LOG" \
@@ -465,6 +486,17 @@ assert_file_contains "$D2P_UNIT" \
 assert_file_contains "$D2P_UNIT" \
   "Environment=LCS_SCRIPT_DIR=$SCRIPT_DIR" \
   "login re-apply unit records the checkout that installed it"
+
+# A running Shell cannot use the new extension until it has discovered it.
+D2P_ENABLED_EXTENSIONS="['ubuntu-dock@ubuntu.com']"
+D2P_DISABLED_EXTENSIONS="[]"
+D2P_SHELL_INFO="(@a{sv} {},)"
+configure_dash_to_panel >"$TARGET_HOME/d2p-await-activation.log" </dev/null
+assert_eq "['ubuntu-dock@ubuntu.com', '$D2P_EXT_ID']" "$D2P_ENABLED_EXTENSIONS" \
+  "First install requests Dash to Panel while keeping the existing Dock enabled"
+assert_eq "[]" "$D2P_DISABLED_EXTENSIONS" \
+  "First install keeps the Dock out of the disabled list while activation is pending"
+assert_file_exists "$D2P_UNIT" "First install schedules the next graphical-login handoff"
 
 # d2p_reapply_enabled_state must restore the three facts from the live failure
 # (kill switch true, Dash-to-Panel already listed, Ubuntu Dock still enabled).

@@ -95,23 +95,48 @@ d2p_download_install() {
   fi
 }
 
-# d2p_reapply_enabled_state — Force the three facts that make Dash-to-Panel the
-#   active dock: org.gnome.shell disable-user-extensions=false, Dash-to-Panel in
-#   enabled-extensions (and out of disabled-extensions), Ubuntu Dock out of
-#   enabled-extensions (and in disabled-extensions). Safe to call at install
-#   time and at graphical login; does not download, patch, or write layout keys.
-#   Args: none. Returns: 0 (gsettings writes are best-effort).
+# Request the installed panel and hand off from Ubuntu Dock.
+# Parameters: $1 - live to confirm activation on the running Shell, or omitted
+#   when preparing the next graphical login.
+# Returns: zero when the panel is requested, nonzero if writing settings fails.
 d2p_reapply_enabled_state() {
-  log "info" "Re-applying Dash-to-Panel enablement (kill switch off, $D2P_EXT_ID on, ubuntu-dock off)"
-  if run_as_target gsettings set org.gnome.shell disable-user-extensions false 2>/dev/null; then
-    log "info" "Cleared org.gnome.shell disable-user-extensions"
-  else
-    log "warn" "Could not clear org.gnome.shell disable-user-extensions"
+  printf 'mode=%s\n' "${1:-login}" >&2
+  local mode="${1:-login}" status=0
+  log "info" "Requesting Dash-to-Panel enablement ($mode)"
+  if ! run_as_target gsettings set org.gnome.shell disable-user-extensions false ||
+     ! d2p_strv_edit add org.gnome.shell enabled-extensions "$D2P_EXT_ID" ||
+     ! d2p_strv_edit remove org.gnome.shell disabled-extensions "$D2P_EXT_ID"; then
+    printf '1\n' >&2
+    return 1
   fi
-  d2p_strv_edit add org.gnome.shell enabled-extensions "$D2P_EXT_ID"
-  d2p_strv_edit remove org.gnome.shell enabled-extensions ubuntu-dock@ubuntu.com
-  d2p_strv_edit remove org.gnome.shell disabled-extensions "$D2P_EXT_ID"
-  d2p_strv_edit add org.gnome.shell disabled-extensions ubuntu-dock@ubuntu.com
+
+  if [ "$mode" = live ] && ! d2p_activate_running_shell; then
+    msg "Dash to Panel is ready for the next graphical login. Leaving Ubuntu Dock's settings in place."
+    printf '0\n' >&2
+    return 0
+  fi
+
+  d2p_strv_edit remove org.gnome.shell enabled-extensions ubuntu-dock@ubuntu.com &&
+    d2p_strv_edit add org.gnome.shell disabled-extensions ubuntu-dock@ubuntu.com || status=$?
+  printf '%s\n' "$status" >&2
+  return "$status"
+}
+
+# Try to enable the existing extension and confirm its runtime state.
+# Parameters: none.
+# Returns: zero only when the live Shell reports an active Dash-to-Panel.
+d2p_activate_running_shell() {
+  printf 'parameters=none\n' >&2
+  local status=1
+  local -a call=(timeout 3 gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell)
+  run_as_target "${call[@]}" --method org.gnome.Shell.Extensions.EnableExtension "$D2P_EXT_ID" \
+    >/dev/null 2>&1 || true
+  if run_as_target "${call[@]}" --method org.gnome.Shell.Extensions.GetExtensionInfo "$D2P_EXT_ID" 2>/dev/null |
+      grep -Eq "'state': <(uint32 )?1([.]0)?>"; then
+    status=0
+  fi
+  printf '%s\n' "$status" >&2
+  return "$status"
 }
 
 # d2p_reapply_helper_path — Installed login-time helper path for TARGET_HOME.
@@ -200,12 +225,11 @@ configure_dash_to_panel() {
     printf '1\n' >&2
     return 1
   fi
-  # Time-boxed, backgrounded D-Bus toggles so a slow/unresponsive shell can never
-  # block the installer; persistent state is set via gsettings below.
-  run_as_target sh -c 'timeout 5 gnome-extensions disable ubuntu-dock@ubuntu.com >/dev/null 2>&1 </dev/null &' || true
-  run_as_target sh -c 'timeout 5 gnome-extensions enable "$1" >/dev/null 2>&1 </dev/null &' _ "$D2P_EXT_ID" || true
-  
-  d2p_reapply_enabled_state
+  if ! d2p_reapply_enabled_state live; then
+    msg "Could not request Dash-to-Panel enablement."
+    printf '1\n' >&2
+    return 1
+  fi
   if ! d2p_install_login_reapply; then
     msg "Dash-to-Panel login re-apply hook failed to install; panel may not survive reboot."
     printf '1\n' >&2
