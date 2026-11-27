@@ -167,6 +167,9 @@ sudo bash install.sh --select x11_session
 bash install.sh --detect
 ```
 
+In a checkout writable by the desktop user, the sudo installer builds the
+helper as that user so it can use a Rustup installation in their home.
+
 It sets `WaylandEnable=false`, `XorgEnable=true`, and
 `PreferredDisplayServer=xorg` in `/etc/gdm3/custom.conf`'s `[daemon]` section.
 Automatic login, comments, and other settings are preserved. Before the first
