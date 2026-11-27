@@ -33,6 +33,7 @@ source "$SCRIPT_DIR/lib/cursor_theme.sh"
 source "$SCRIPT_DIR/lib/dash_to_panel.sh"
 source "$SCRIPT_DIR/lib/desktop_stall.sh"
 source "$SCRIPT_DIR/lib/seagate_mount.sh"
+source "$SCRIPT_DIR/lib/idle_timeout.sh"
 source "$SCRIPT_DIR/lib/lifecycle.sh"
 
 isc_activate_components
