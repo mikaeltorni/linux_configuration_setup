@@ -270,31 +270,68 @@ configure_terminal_dark_theme() {
   fi
 }
 
-# configure_display_refresh — Maximise the display refresh rate. On Xorg it sets
-#   each connected monitor to its highest mode via xrandr and clears mutter VRR
-#   leftovers (Wayland may have left experimental-features on; on NVIDIA X11
-#   that walks every DFP ~16 Hz and drops pointer/keyboard events). On Wayland
-#   it enables mutter's variable-refresh-rate experimental feature.
-#   Args: none. Returns: 0.
+# Read the fastest advertised mode and whether it differs for each active output.
+# Parameters: none.
+# Returns: query status, with output, mode, rate and a change flag on stdout.
+display_refresh_plan() {
+  printf 'parameters=none\n' >&2
+  local status=0
+  run_as_target env LC_ALL=C xrandr --query | awk '
+    /^[^[:space:]]/ && ($2 == "connected" || $2 == "disconnected") {
+      output = ($2 == "connected" ? $1 : "")
+      if (output != "") outputs[++count] = output
+      next
+    }
+    output != "" && /^[[:space:]]/ && $1 ~ /^[0-9]+x[0-9]+/ {
+      for (column = 2; column <= NF; column++) {
+        rate = $column
+        active = index(rate, "*")
+        gsub(/[+*]/, "", rate)
+        if (rate !~ /^[0-9]+([.][0-9]+)?$/) continue
+        if (active) current[output] = rate + 0
+        if (rate + 0 > fastest_rate[output] + 0) {
+          fastest_rate[output] = rate
+          fastest_mode[output] = $1
+        }
+      }
+    }
+    END {
+      for (index_output = 1; index_output <= count; index_output++) {
+        output = outputs[index_output]
+        if (current[output] > 0)
+          printf "%s\t%s\t%s\t%d\n", output, fastest_mode[output], fastest_rate[output], current[output] < fastest_rate[output] + 0
+      }
+    }
+  ' || status=$?
+  printf '%s\n' "$status" >&2
+  return "$status"
+}
+
+# Apply the highest advertised refresh rate on each active X11 display, or enable Wayland VRR.
+# Parameters: none.
+# Returns: zero if the selected display settings were applied, nonzero on failure.
 configure_display_refresh() {
+  printf 'parameters=none\n' >&2
+  local status=0 plan output mode rate change
   if [[ "$SESSION_TYPE" =~ ^(x11|xorg)$ ]]; then
     msg "Xorg: clearing leftover mutter VRR and setting MAX refresh per monitor"
-    log "info" "configure_display_refresh: X11 clearing org.gnome.mutter experimental-features (VRR leftover causes NVIDIA output-detect lag)"
-    user_gsettings set org.gnome.mutter experimental-features "[]"
-    apt_install x11-xserver-utils
-    run_as_target bash -lc '
-      if command -v xrandr >/dev/null; then
-        while read -r out _ status _; do
-          [ "$status" = "connected" ] || continue
-          best_line=$(xrandr --query | awk -v o="$out" "/^\"?\"?\"?\"?$/ {next} \$0 ~ (\"^\" o \" \") {inblk=1; next} inblk && /^[A-Za-z0-9-]+ connected/ {inblk=0} inblk && /^[[:space:]]*[0-9]+x[0-9]+/ {mode=\$1; for(i=2;i<=NF;i++){if(index(\$i,\"+\")||index(\$i,\"*\")||\$i ~ /^[0-9.]+$/){gsub(/[*+]/, \"\", \$i); rate=\$i; printf(\"%s %s\\n\", mode, rate)}}}" | sort -k2,2nr -k1,1 | head -n1)
-          mode=${best_line% *}; rate=${best_line##* }
-          [ -n "$mode" ] && [ -n "$rate" ] && xrandr --output "$out" --mode "$mode" --rate "$rate" || true
-        done < <(xrandr --query | awk "/ connected/{print \$1, \$2}")
-      fi'
+    if ! command -v xrandr >/dev/null 2>&1; then apt_install x11-xserver-utils; fi
+    if user_gsettings set org.gnome.mutter experimental-features "[]" &&
+       plan="$(display_refresh_plan)"; then
+      while IFS=$'\t' read -r output mode rate change; do
+        if [[ "$change" == 1 ]]; then
+          run_as_target xrandr --output "$output" --mode "$mode" --rate "$rate" || status=$?
+        fi
+      done <<< "$plan"
+    else
+      status=1
+    fi
   else
     msg "Wayland: enabling VRR experimental feature (if supported)"
-    user_gsettings set org.gnome.mutter experimental-features "['variable-refresh-rate']"
+    user_gsettings set org.gnome.mutter experimental-features "['variable-refresh-rate']" || status=$?
   fi
+  printf '%s\n' "$status" >&2
+  return "$status"
 }
 
 # configure_uv_autostart — Install the UV Python package manager for the target
