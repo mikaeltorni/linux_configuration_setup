@@ -49,7 +49,25 @@ detect_favorites() {
   return "$status"
 }
 detect_cursor_theme()      { local v; v="$(cfg_get org.gnome.desktop.interface cursor-theme)"; [ -n "$v" ] && [ "$v" != "'Adwaita'" ] && [ "$v" != "'Yaru'" ]; }
-detect_display_refresh()   { local v; v="$(cfg_get org.gnome.mutter experimental-features)"; [ -n "$v" ] && [ "$v" != "@as []" ] && [ "$v" != "[]" ]; }
+# Check the current X11 refresh rates or Wayland VRR setting.
+# Parameters: none.
+# Returns: zero when the selected display policy is in effect.
+detect_display_refresh() {
+  printf 'parameters=none\n' >&2
+  local features plan status=1
+  if features="$(cfg_get org.gnome.mutter experimental-features)"; then
+    if [[ "$SESSION_TYPE" =~ ^(x11|xorg)$ ]]; then
+      if [[ "$features" == '[]' || "$features" == '@as []' ]] &&
+         plan="$(display_refresh_plan)" && [[ -n "$plan" ]] && ! grep -q $'\t1$' <<<"$plan"; then
+        status=0
+      fi
+    elif parse_gsettings_string_array "$features" | grep -Fxq variable-refresh-rate; then
+      status=0
+    fi
+  fi
+  printf '%s\n' "$status" >&2
+  return "$status"
+}
 detect_autostart_apps()    { [ -f "$TARGET_HOME/.local/bin/autostart_apps.sh" ]; }
 detect_selected_app_autostart() { [ -f "$TARGET_HOME/.local/state/linux-configuration-setup/selected-app-autostart.list" ]; }
 # Detect active-monitor placement using the available owner or legacy file checks.
