@@ -48,5 +48,5 @@ ISC_COMPONENTS=(
   "uv_setup|UV package manager and supply-chain protection|on|configure_uv_autostart|detect_uv_setup|uninstall_uv_setup"
   "tmux_defaults|Tmux defaults with full chat history|on|configure_tmux_defaults|detect_tmux_defaults|uninstall_tmux_defaults"
   "dash_to_panel|Dash-to-Panel layout (replaces Ubuntu Dock)|on|configure_dash_to_panel|detect_dash_to_panel|uninstall_dash_to_panel"
-  "idle_timeout|Idle display-off helper (idl MINUTES; idl 0 disables)|on|configure_idle_timeout|detect_idle_timeout|uninstall_idle_timeout"
+  "idle_timeout|Idle display-off helpers (idl N minutes; idlm N while muted, default 1)|on|configure_idle_timeout|detect_idle_timeout|uninstall_idle_timeout"
 )
