@@ -53,7 +53,10 @@ This repository configures the GNOME desktop environment after base packages are
 - **Optional Kitty input filter**: A default-on apostrophe-only `discard_event`
   mapping for bare Kitty consoles; tmux sessions receive apostrophes normally,
   and all other terminal input remains unchanged
-- **Display refresh**: Xorg xrandr max refresh rate and mutter VRR cleared (NVIDIA X11 leftover VRR causes a ~16 Hz output-detect loop that lags mouse and typing); Wayland keeps mutter VRR
+- **Display refresh**: On Xorg, selects the highest refresh rate advertised by
+  each active output and clears Mutter's experimental VRR setting. The
+  selected rate may use another resolution. Outputs already running at their
+  fastest rate keep their mode. On Wayland, enables Mutter VRR.
 - **Autostart applications**: Spotify, GitKraken, SmartGit, EasyEffects, and Kitty
 - **Seagate disks**: Mount present volumes whose labels start with `Seagate` at graphical login through UDisks, using the same `/media/$USER/<label>` path as Files. Missing disks are skipped.
 - **App workspace rules** are installed by `linux_workspaces_setup`, the sole owner of `app-rules@local`.
