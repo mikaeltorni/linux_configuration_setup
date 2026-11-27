@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# idl — set how many idle minutes before all monitors sleep (GNOME idle-delay).
+# idl — set how many idle minutes before all monitors sleep while unmuted.
 #
 # Installed by linux_configuration_setup (component: idle_timeout) to
 # ~/.local/bin/idl, so it is on PATH in every shell and needs no sudo: the
@@ -9,10 +9,14 @@
 # configured number of seconds without mouse or keyboard input; any input
 # wakes the monitors again. A value of 0 means "never blank from inactivity".
 #
+# The value is remembered in ~/.config/linux-configuration-setup/idle-timeout.env
+# and applied immediately only while the system is unmuted; while muted the
+# idlm value applies (see the idlm command and the idlm-watcher service).
+#
 # Usage:
-#   idl        print the current idle display-off delay
+#   idl        print the configured delay and the live one
 #   idl N      monitors sleep after N idle minutes (wake on mouse/keyboard)
-#   idl 0      disable idle sleep entirely
+#   idl 0      disable idle sleep
 #
 # Examples:
 #   idl 20     # all monitors sleep after 20 idle minutes
@@ -20,137 +24,6 @@
 
 set -u
 
-IDL_SCHEMA="org.gnome.desktop.session"
-IDL_KEY="idle-delay"
-# idle-delay is a uint32 counted in seconds; cap minutes so minutes*60 fits.
-IDL_MAX_MINUTES=$((4294967295 / 60))
+source "${IDL_COMMON:-$HOME/.local/libexec/linux-configuration-setup/idl-common.sh}"
 
-# idl_usage — print the accepted command forms to stderr.
-#   Parameters: none. Returns: 0.
-idl_usage() {
-  printf 'parameters=none\n' >&2
-  cat >&2 <<'EOF'
-Usage: idl [MINUTES]
-  idl        print the current idle display-off delay
-  idl N      monitors sleep after N idle minutes (wake on mouse/keyboard)
-  idl 0      disable idle sleep (never blank from inactivity)
-EOF
-  printf '0\n' >&2
-  return 0
-}
-
-# idl_require_minutes — validate a raw argument as a whole-minute count.
-#   Parameters: raw - raw argument text. Returns: 0 when raw is a non-negative
-#   integer that fits the uint32 seconds range; 1 otherwise.
-idl_require_minutes() {
-  local raw="$1"
-  printf 'raw=%s\n' "$raw" >&2
-  case "$raw" in
-    ''|*[!0-9]*)
-      printf '1\n' >&2
-      return 1
-      ;;
-  esac
-  # Reject values whose second count would overflow the uint32 key.
-  if [ "$raw" -gt "$IDL_MAX_MINUTES" ]; then
-    printf '1\n' >&2
-    return 1
-  fi
-  printf '0\n' >&2
-  return 0
-}
-
-# idl_read_seconds — read the current idle-delay in seconds from GSettings.
-#   Parameters: none. Returns: 0 and prints the plain second count on success;
-#   1 when gsettings cannot be read (no session bus, missing schema).
-idl_read_seconds() {
-  printf 'parameters=none\n' >&2
-  local raw seconds
-  if ! raw="$(gsettings get "$IDL_SCHEMA" "$IDL_KEY" 2>/dev/null)"; then
-    printf '1\n' >&2
-    return 1
-  fi
-  # gsettings prints e.g. "uint32 1200"; keep only the numeric part.
-  seconds="$(printf '%s\n' "$raw" | awk '{print $NF}')"
-  case "$seconds" in
-    ''|*[!0-9]*) printf '1\n' >&2; return 1 ;;
-  esac
-  printf '%s\n' "$seconds"
-  return 0
-}
-
-# idl_set_minutes — write the idle-delay for an already validated minute count.
-#   Parameters: minutes - whole-minute count (0 disables idle sleep).
-#   Returns: 0 when gsettings accepted the write; 1 otherwise.
-idl_set_minutes() {
-  local minutes="$1" seconds
-  printf 'minutes=%s\n' "$minutes" >&2
-  seconds=$((minutes * 60))
-  if gsettings set "$IDL_SCHEMA" "$IDL_KEY" "uint32 $seconds"; then
-    printf '0\n' >&2
-    return 0
-  fi
-  printf '1\n' >&2
-  return 1
-}
-
-# idl_report — print a human-readable form of a second count.
-#   Parameters: seconds - idle-delay in seconds. Returns: 0 and prints the line.
-idl_report() {
-  local seconds="$1"
-  printf 'seconds=%s\n' "$seconds" >&2
-  if [ "$seconds" -eq 0 ]; then
-    printf 'idl: idle display-off disabled (monitors never sleep from inactivity)\n'
-  elif [ $((seconds % 60)) -eq 0 ]; then
-    printf 'idl: monitors sleep after %s idle minute(s) (%s s); mouse/keyboard wakes them\n' \
-      "$((seconds / 60))" "$seconds"
-  else
-    printf 'idl: monitors sleep after %s s; mouse/keyboard wakes them\n' "$seconds"
-  fi
-  printf '0\n' >&2
-  return 0
-}
-
-# main — parse the single optional argument once, then read or set the delay.
-#   Parameters: $1 - optional whole-minute count (0 disables idle sleep).
-#   Returns: 0 on success or when printing the current value; 2 on bad input;
-#   1 when gsettings fails.
-main() {
-  local argument="${1:-}" seconds
-  printf 'argument=%s\n' "${argument:-<none>}" >&2
-  if [ "$#" -gt 1 ]; then
-    idl_usage
-    printf '2\n' >&2
-    return 2
-  fi
-  if [ -z "$argument" ]; then
-    if seconds="$(idl_read_seconds)"; then
-      idl_report "$seconds"
-      printf '0\n' >&2
-      return 0
-    fi
-    printf 'idl: cannot read %s.%s (is a GNOME session bus available?)\n' \
-      "$IDL_SCHEMA" "$IDL_KEY" >&2
-    printf '1\n' >&2
-    return 1
-  fi
-  if ! idl_require_minutes "$argument"; then
-    printf 'idl: MINUTES must be a non-negative whole number (max %s); try `idl 0` to disable\n' \
-      "$IDL_MAX_MINUTES" >&2
-    idl_usage
-    printf '2\n' >&2
-    return 2
-  fi
-  if ! idl_set_minutes "$argument"; then
-    printf 'idl: gsettings rejected the write (is a GNOME session bus available?)\n' >&2
-    printf '1\n' >&2
-    return 1
-  fi
-  if seconds="$(idl_read_seconds)"; then
-    idl_report "$seconds"
-  fi
-  printf '0\n' >&2
-  return 0
-}
-
-main "$@"
+idl_cli_main idl "$@"

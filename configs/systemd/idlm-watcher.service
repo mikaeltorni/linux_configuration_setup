@@ -1,0 +1,12 @@
+[Unit]
+Description=Apply idl/idlm idle display-off delay according to the mute state
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/libexec/linux-configuration-setup/idlm-watcher
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

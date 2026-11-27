@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# idlm — set how many idle minutes before all monitors sleep while the system
+# output is muted.
+#
+# Installed by linux_configuration_setup (component: idle_timeout) to
+# ~/.local/bin/idlm, so it is on PATH in every shell and needs no sudo.
+#
+# While the default audio sink is muted, the idlm-watcher user service keeps
+# org.gnome.desktop.session idle-delay at this value, so e.g. `idlm 1` turns
+# all monitors off after one idle minute of muted playback. Moving the mouse
+# or touching the keyboard wakes them again. A value of 0 disables idle sleep
+# while muted. The default is 1 minute.
+#
+# Usage:
+#   idlm       print the configured muted delay
+#   idlm N     while muted, monitors sleep after N idle minutes
+#   idlm 0     disable idle sleep while muted
+#
+# Examples:
+#   idlm 1     # one idle minute until the monitors go off while muted
+#   idlm 0     # never sleep while muted
+
+set -u
+
+source "${IDL_COMMON:-$HOME/.local/libexec/linux-configuration-setup/idl-common.sh}"
+
+idl_cli_main idlm "$@"
