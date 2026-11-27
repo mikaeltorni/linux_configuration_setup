@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -159,6 +160,39 @@ class X11SessionTests(unittest.TestCase):
         self.assertEqual(self.command_log.read_text().splitlines(),
                          ['is-active --quiet gdm.service',
                           'kill --kill-who=main --signal=HUP gdm.service'] * 2)
+        print(None)
+
+    def test_sudo_build_uses_desktop_toolchain(self):
+        """Apply persistent X11 through sudo with Cargo only usable by the desktop user.
+
+        Parameters: self - the test instance.
+        Returns: None.
+        """
+        print(f'self={object.__repr__(self)}')
+        real_cargo = shutil.which('cargo')
+        self.assertIsNotNone(real_cargo)
+        admin_home = self.base / 'root-home'
+        admin_home.mkdir()
+        self.env.update(HOME=str(admin_home), SUDO_USER='desktop-target',
+                        TEST_TARGET_HOME=str(self.home), TEST_REAL_CARGO=real_cargo,
+                        CARGO_HOME=os.environ.get('CARGO_HOME') or str(Path.home()/'.cargo'),
+                        RUSTUP_HOME=os.environ.get('RUSTUP_HOME') or str(Path.home()/'.rustup'))
+        (self.bin / 'cargo').write_text(
+            '#!/bin/bash\n'
+            '[[ "$HOME" == "$TEST_TARGET_HOME" ]] || { echo "Cargo unavailable as root" >&2; exit 1; }\n'
+            'exec "$TEST_REAL_CARGO" "$@"\n')
+        (self.bin / 'sudo').write_text(
+            '#!/bin/bash\n'
+            '[[ "$1 $2 $3" == "-H -u desktop-target" ]] || exit 99\n'
+            'shift 3\n'
+            'exec "$@"\n')
+        for name in ('cargo', 'sudo'):
+            (self.bin / name).chmod(0o755)
+        result = self.installer('--select', 'x11_session')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(self.policy().getboolean('daemon', 'WaylandEnable'))
+        self.assertTrue((self.home / '.local/bin/gdm-x11').is_file())
+        self.assertIn('x11_session\tinstalled', self.installer('--detect').stdout)
         print(None)
 
     def test_config_shapes(self):
