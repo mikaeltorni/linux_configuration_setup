@@ -37,13 +37,23 @@ save_x11_account_session() {
   return 0
 }
 
-# Build the GDM helper with the shared invoker-toolchain builder.
+# Build and install the GDM helper with the desktop user's toolchain when possible.
 # Parameters: none; SCRIPT_DIR identifies the source and TARGET_HOME receives the ELF.
 # Returns: native build/target installation status.
 build_gdm_x11() {
-  local program
-  program="$(bash "$SCRIPT_DIR/scripts/build_lcs_tools.sh" --bin gdm-x11 --print)" || return 1
-  run_as_target install -D -m 0755 "$program" "$TARGET_HOME/.local/bin/gdm-x11"
+  printf 'parameters=none\n' >&2
+  local program status=0
+  local -a build=(bash "$SCRIPT_DIR/scripts/build_lcs_tools.sh" --bin gdm-x11 --print)
+  if is_root && [[ -n "${SUDO_USER:-}" && "$TARGET_UID" != 0 ]] &&
+     run_as_target test -w "$SCRIPT_DIR"; then
+    build=(run_as_target "${build[@]}")
+  fi
+  program="$("${build[@]}")" || status=$?
+  if ((status == 0)); then
+    run_as_target install -D -m 0755 "$program" "$TARGET_HOME/.local/bin/gdm-x11" || status=$?
+  fi
+  printf '%s\n' "$status" >&2
+  return "$status"
 }
 
 # Resolve a preexisting native helper without a runtime compiler or side effects.
