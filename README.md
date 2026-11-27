@@ -426,25 +426,33 @@ or none, and **Enter** installs the selection. Components:
 | `uv_setup` | UV package manager and supply-chain protection | on |
 | `tmux_defaults` | Tmux defaults with full chat history | on |
 | `dash_to_panel` | Dash-to-Panel layout (replaces Ubuntu Dock) | on |
-| `idle_timeout` | Idle display-off helper: `idl N` sleeps all monitors after N idle minutes, `idl 0` disables | on |
+| `idle_timeout` | Idle display-off helpers: `idl N` minutes, `idlm N` while muted (default 1) | on |
 
-### Idle display-off helper (`idl`)
+### Idle display-off helpers (`idl` and `idlm`)
 
-The `idle_timeout` component installs a small `idl` command into
-`~/.local/bin` (on `PATH`, no sudo required — it only writes the user's own
-GSettings). It controls GNOME's idle delay, after which all monitors sleep
-until mouse or keyboard input wakes them:
+The `idle_timeout` component installs two small commands into `~/.local/bin`
+(on `PATH`, no sudo required — they only write the user's own GSettings). They
+control GNOME's idle delay, after which all monitors sleep until mouse or
+keyboard input wakes them:
 
 ```bash
-idl 20   # all monitors sleep after 20 idle minutes
-idl 5    # all monitors sleep after 5 idle minutes
-idl 0    # disable idle sleep (monitors never blank from inactivity)
-idl      # print the current idle delay
+idl 20   # while unmuted, monitors sleep after 20 idle minutes
+idl 0    # disable idle sleep while unmuted
+idl      # print the configured and live delay
+idlm 1   # while the system output is muted, monitors sleep after 1 idle minute (default)
+idlm 0   # disable idle sleep while muted
+idlm     # print the configured muted delay
 ```
 
-The delay is stored in `org.gnome.desktop.session idle-delay` (seconds), so
-`idl 20` writes `uint32 1200`. Uninstalling the component removes the helper
-and resets the key to the GNOME default.
+The live value is always `org.gnome.desktop.session idle-delay` (seconds), so
+`idl 20` writes `uint32 1200`. The two configured values are remembered in
+`~/.config/linux-configuration-setup/idle-timeout.env` (`IDL_MINUTES`,
+`IDLM_MINUTES`; created on install with `IDLM_MINUTES=1` and `IDL_MINUTES`
+taken from the current live delay). A `idlm-watcher.service` systemd user
+unit polls the default sink mute state (pactl, amixer fallback) and switches
+the live delay between the `idl` and `idlm` values whenever it changes.
+Uninstalling the component stops and removes the service and helpers, deletes
+the state file, and resets the key to the GNOME default.
 
 ```bash
 bash install.sh --select idle_timeout
