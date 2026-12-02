@@ -2,7 +2,7 @@
 
 This repository is part of [Mt_stack](https://github.com/mikaeltorni/mt_stack), a collection of independent Linux setup projects.
 
-The `tmux_defaults` and `kitty_defaults` components configure tmux and Kitty. The public Mt_stack workstation installer reuses these tools when installed and selects the corresponding package component when needed. [Linux Installations Setup](https://github.com/mikaeltorni/linux_installations_setup)
+The `tmux_defaults` and `kitty_defaults` components configure tmux and Kitty. The Mt_stack workstation installer reuses these tools when installed and selects the corresponding package component when needed. [Linux Installations Setup](https://github.com/mikaeltorni/linux_installations_setup)
 
 Linux Configuration Setup is an Ubuntu GNOME desktop configuration installer for users who
 want repeatable appearance, autostart, Kitty, and tmux settings.
