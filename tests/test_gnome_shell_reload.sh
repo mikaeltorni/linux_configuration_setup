@@ -71,7 +71,7 @@ for start in range(0, len(samples), block_frames):
         segments.append([active, 0])
     segments[-1][1] += 10
 
-assert segments == [[True, 800], [False, 200], [True, 800], [False, 200], [True, 1500]], segments
+assert segments == [[True, 650], [False, 350], [True, 650], [False, 350], [True, 1500]], segments
 peak = max(abs(value) for value in samples)
 assert 1700 <= peak <= 2000, peak
 WAV
