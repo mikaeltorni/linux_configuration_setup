@@ -48,6 +48,34 @@ if [[ -f "$repo/lib/gnome_shell_reload.sh" ]]; then
   [[ "$(gsettings get org.gnome.shell enabled-extensions)" == "['preserve-test@local', '$uuid']" ]]
   [[ "$(gsettings get org.gnome.shell disabled-extensions)" == "['disabled-test@local']" ]]
 fi
+# Verify the installed audio has two short tones, two gaps and a long final tone.
+python3 - "$XDG_DATA_HOME/gnome-shell-reload/warning.wav" <<'WAV'
+import array
+import sys
+import wave
+
+with wave.open(sys.argv[1], "rb") as audio:
+    assert audio.getnchannels() == 1 and audio.getsampwidth() == 2
+    rate = audio.getframerate()
+    samples = array.array("h", audio.readframes(audio.getnframes()))
+if sys.byteorder == "big":
+    samples.byteswap()
+
+assert len(samples) == rate * 35 // 10, len(samples) / rate
+segments = []
+block_frames = rate // 100
+for start in range(0, len(samples), block_frames):
+    peak = max(abs(value) for value in samples[start:start + block_frames])
+    active = peak > 0
+    if not segments or active != segments[-1][0]:
+        segments.append([active, 0])
+    segments[-1][1] += 10
+
+assert segments == [[True, 800], [False, 200], [True, 800], [False, 200], [True, 1500]], segments
+peak = max(abs(value) for value in samples)
+assert 1700 <= peak <= 2000, peak
+WAV
+
 gnome-shell --x11 --sm-disable >"$scratch/shell.log" 2>&1 &
 shell_pid=$!
 
