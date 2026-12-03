@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Play the desktop warning, wait for the output to drain, then restart X11 Shell.
+set -euo pipefail
+
+restart_bus=(busctl --user --timeout=10s)
+restart_destination=(org.gnome.Shell /org/gnome/Shell/Restart org.mtkstack.GnomeShellRestart)
+
+# Check that the desktop has registered its in-place X11 restart method.
+# Parameters: none. Returns: zero if the restart is available.
+require_restart_method() {
+  printf 'parameters=none\n' >&2
+  local status=0
+  if ! "${restart_bus[@]}" introspect "${restart_destination[@]}" 2>/dev/null |
+    grep -E '^\.Restart[[:space:]]+method' >/dev/null; then
+    printf 'The GNOME X11 restart extension is unavailable in this session.\n' >&2
+    status=1
+  fi
+  printf '%s\n' "$status" >&2
+  return "$status"
+}
+
+# Play the complete warning and request the restart only after playback succeeds.
+# Parameters: $1 - path to the installed warning WAV. Returns: command status.
+restart_shell() {
+  printf 'warning=%s\n' "$1" >&2
+  local warning="$1" status=0
+  require_restart_method || return 1
+  if timeout 8s paplay "$warning"; then
+    "${restart_bus[@]}" call "${restart_destination[@]}" Restart || status=$?
+  else
+    printf 'The restart warning could not play. Check paplay (pulseaudio-utils) and the desktop audio session.\n' >&2
+    status=1
+  fi
+  printf '%s\n' "$status" >&2
+  return "$status"
+}
+
+if (( $# != 0 )); then
+  printf 'Usage: gnome-shell-reload\n' >&2
+  exit 2
+fi
+
+restart_shell "${BASH_SOURCE[0]%/*}/../share/gnome-shell-reload/warning.wav"

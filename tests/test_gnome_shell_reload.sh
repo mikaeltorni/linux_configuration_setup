@@ -81,8 +81,35 @@ for ((i = 0; i < 40; i++)); do
   if busctl --user introspect org.gnome.Shell "$path" "$interface" 2>/dev/null | grep -q "^.Restart "; then break; fi
   sleep .1
 done
-# This is the command agents use.
-busctl --user call org.gnome.Shell "$path" "$interface" Restart
+# Mock audio while exercising the installed script against the real private Shell.
+restart="$HOME/.local/bin/gnome-shell-reload"
+[[ -x "$restart" ]] || { printf 'Installer did not deploy %s\n' "$restart" >&2; exit 1; }
+export AUDIO_LOG="$scratch/audio" OWNER_BEFORE="$before"
+mkdir "$scratch/bin"
+cat >"$scratch/bin/paplay" <<'AUDIO'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ -s "${1:?}" ]]
+[[ "$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
+  org.freedesktop.DBus GetNameOwner s org.gnome.Shell)" == "$OWNER_BEFORE" ]]
+printf 'playback started\n' >>"$AUDIO_LOG"
+[[ "${TEST_AUDIO_FAIL:-0}" == 0 ]]
+sleep .2
+[[ "$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
+  org.freedesktop.DBus GetNameOwner s org.gnome.Shell)" == "$OWNER_BEFORE" ]]
+printf 'playback completed\n' >>"$AUDIO_LOG"
+AUDIO
+chmod +x "$scratch/bin/paplay"
+export PATH="$scratch/bin:$PATH"
+
+if "$restart" unexpected; then exit 1; fi
+[[ ! -e "$AUDIO_LOG" ]]
+if TEST_AUDIO_FAIL=1 "$restart"; then exit 1; fi
+[[ "$(cat "$AUDIO_LOG")" == 'playback started' ]]
+[[ "$(owner)" == "$before" ]]
+: >"$AUDIO_LOG"
+"$restart"
+[[ "$(cat "$AUDIO_LOG")" == $'playback started\nplayback completed' ]]
 
 after=''
 for ((i = 0; i < 150; i++)); do
@@ -101,6 +128,8 @@ xwininfo -id "$window" | grep -q "Map State: IsViewable"
 uninstall_gnome_shell_reload
 [[ "$(gsettings get org.gnome.shell enabled-extensions)" == "['preserve-test@local']" ]]
 [[ ! -e "$XDG_DATA_HOME/gnome-shell/extensions/$uuid" ]]
+[[ ! -e "$restart" ]]
+[[ ! -e "$XDG_DATA_HOME/gnome-shell-reload/warning.wav" ]]
 for ((i = 0; i < 50; i++)); do
   if ! busctl --user introspect org.gnome.Shell "$path" "$interface" 2>/dev/null | grep -q '^.Restart '; then break; fi
   sleep .1
