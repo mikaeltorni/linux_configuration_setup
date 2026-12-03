@@ -160,6 +160,38 @@ KITTY_IGNORE_APOSTROPHE=off bash install.sh --select kitty_ignore_apostrophe
 KITTY_IGNORE_APOSTROPHE=on bash install.sh --select kitty_ignore_apostrophe
 ```
 
+## Keyboard-free GNOME Shell restart
+
+The default-on `gnome_shell_reload` component installs a small extension for
+GNOME Shell 46 on X11. It exposes GNOME's in-place restart over the desktop
+user's D-Bus session. The method takes no arguments and preserves running X11
+applications.
+
+Install just this component as the desktop user:
+
+```bash
+bash install.sh --select gnome_shell_reload
+```
+
+The extension becomes available at the next GNOME login or Shell startup. Once
+it is active, run this from the desktop user's shell when changed extension
+code needs to load:
+
+```bash
+busctl --user call org.gnome.Shell /org/gnome/Shell/Restart org.mtkstack.GnomeShellRestart Restart
+```
+
+A successful call acknowledges the request. To verify the restart, compare
+Shell's D-Bus owner before and after the call, then check the target extension
+with `gnome-extensions info <uuid>`:
+
+```bash
+busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetNameOwner s org.gnome.Shell
+```
+
+Run `bash install.sh --uninstall gnome_shell_reload` to remove the component.
+On Wayland, load changed extension code by logging out and back in.
+
 ## Persistent X11 login (`x11_session`)
 
 The master installer and `bash install.sh --default` select this component by
@@ -407,6 +439,7 @@ or none, and **Enter** installs the selection. Components:
 |---|---|---|
 | `log_retention` | Bound system journal and syslog growth | on |
 | `x11_session` | Use X11 for GDM logins (disable Wayland) | on |
+| `gnome_shell_reload` | Keyboard-free GNOME Shell reload on X11 | on |
 | `rtc` | Local-time RTC (dual-boot clock fix) | on |
 | `clock_calendar` | Clock and calendar display | on |
 | `disable_auto_lock` | Disable screen auto-lock | on |
