@@ -162,26 +162,33 @@ KITTY_IGNORE_APOSTROPHE=on bash install.sh --select kitty_ignore_apostrophe
 
 ## Keyboard-free GNOME Shell restart
 
-The default-on `gnome_shell_reload` component installs a small extension for
-GNOME Shell 46 on X11. It exposes GNOME's in-place restart over the desktop
-user's D-Bus session. The method takes no arguments and preserves running X11
-applications.
+The default-on `gnome_shell_reload` component installs a GNOME Shell 46
+X11 extension, the restart command and its warning sound. The in-place
+restart preserves running X11 applications.
 
-Install just this component as the desktop user:
+Install or update this component as the desktop user:
 
 ```bash
 bash install.sh --select gnome_shell_reload
 ```
 
-The extension becomes available at the next GNOME login or Shell startup. Once
-it is active, run this from the desktop user's shell when changed extension
-code needs to load:
+A newly installed extension becomes available at the next GNOME login or
+Shell startup. Updates to the script and sound take effect on the next run.
+When changed extension code needs to load, run this from the desktop user's
+shell:
 
 ```bash
-busctl --user call org.gnome.Shell /org/gnome/Shell/Restart org.mtkstack.GnomeShellRestart Restart
+"$HOME/.local/bin/gnome-shell-reload"
 ```
 
-A successful call acknowledges the request. To verify the restart, compare
+The command takes no arguments. It plays two 0.8-second beeps separated by
+a 0.2-second gap, waits another 0.2 seconds, then plays a 1.5-second beep.
+It requests the restart once playback finishes. Playback uses the current
+desktop audio output and volume. The full setup includes `paplay` from
+`pulseaudio-utils`. Standalone installs need the same package and a working
+desktop audio session. A playback error cancels the restart.
+
+A successful command acknowledges the restart request. To verify the restart, compare
 Shell's D-Bus owner before and after the call, then check the target extension
 with `gnome-extensions info <uuid>`:
 
