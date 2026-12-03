@@ -81,6 +81,15 @@
       "uninstall": 0,
       "workspace": 0
     },
+    "gnome_shell_reload": {
+      "config_value": "",
+      "favorite": 0,
+      "on": 1,
+      "startup": 0,
+      "sticky": 0,
+      "uninstall": 0,
+      "workspace": 0
+    },
     "hide_hotplug_joysticks": {
       "config_value": "",
       "favorite": 0,

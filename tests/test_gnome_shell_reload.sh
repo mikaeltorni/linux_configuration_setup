@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Exercise the public restart method in an isolated GNOME X11 session.
+set -euo pipefail
+
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+scratch="$(mktemp -d)"
+trap 'if [[ -n "${server_pid:-}" ]]; then kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true; fi; rm -rf "$scratch"' EXIT
+mkdir -m 700 "$scratch/runtime" "$scratch/data" "$scratch/config" "$scratch/home"
+"${XVFB:-Xvfb}" -displayfd 3 -screen 0 1024x768x24 -noreset -nolisten tcp \
+  3>"$scratch/display" >"$scratch/xvfb.log" 2>&1 &
+server_pid=$!
+for ((i = 0; i < 50; i++)); do
+  [[ ! -s "$scratch/display" ]] || break
+  sleep .1
+done
+if [[ ! -s "$scratch/display" ]]; then cat "$scratch/xvfb.log" >&2; exit 1; fi
+
+env -i PATH="$PATH" USER="$(id -un)" HOME="$scratch/home" DISPLAY=":$(cat "$scratch/display")" \
+  XDG_RUNTIME_DIR="$scratch/runtime" XDG_DATA_HOME="$scratch/data" XDG_CONFIG_HOME="$scratch/config" \
+  XDG_SESSION_TYPE=x11 LIBGL_ALWAYS_SOFTWARE=1 LCS_BIN="${LCS_BIN:-}" dbus-run-session -- bash -s -- "$repo" "$scratch" <<'SESSION'
+set -euo pipefail
+repo="$1"
+scratch="$2"
+uuid=gnome-shell-reload@local
+path=/org/gnome/Shell/Restart
+interface=org.mtkstack.GnomeShellRestart
+trap 'rc=$?; if (( rc )); then tail -45 "$scratch/shell.log" >&2; fi' EXIT
+
+# Use the installer's real component and settings helpers on the private bus.
+SCRIPT_DIR="$repo"
+CONFIG_DIR="$repo/configs"
+TARGET_HOME="$HOME"
+TARGET_USER="$USER"
+RUNTIME_DIR="$XDG_RUNTIME_DIR"
+USER_BUS="$DBUS_SESSION_BUS_ADDRESS"
+DISPLAY_VAL="$DISPLAY"
+export XDG_DATA_HOME="$HOME/.local/share"
+source "$repo/lib/logging.sh"
+source "$repo/.installer-support/installer_helpers.sh"
+source "$repo/lib/gsettings_helpers.sh"
+if [[ -f "$repo/lib/gnome_shell_reload.sh" ]]; then
+  source "$repo/lib/gnome_shell_reload.sh"
+  gsettings set org.gnome.shell enabled-extensions "['preserve-test@local']"
+  gsettings set org.gnome.shell disabled-extensions "['$uuid', 'disabled-test@local']"
+  configure_gnome_shell_reload
+  configure_gnome_shell_reload
+  detect_gnome_shell_reload
+  [[ "$(gsettings get org.gnome.shell enabled-extensions)" == "['preserve-test@local', '$uuid']" ]]
+  [[ "$(gsettings get org.gnome.shell disabled-extensions)" == "['disabled-test@local']" ]]
+fi
+gnome-shell --x11 --sm-disable >"$scratch/shell.log" 2>&1 &
+shell_pid=$!
+
+# Read the current GNOME Shell owner on the private bus.
+# Parameters: none. Returns: owner reply on stdout and bus command status.
+owner() {
+  printf 'parameters=none\n' >&2
+  local result
+  result="$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
+    org.freedesktop.DBus GetNameOwner s org.gnome.Shell 2>/dev/null)" || return 1
+  printf '%s\n' "$result"
+}
+
+before=''
+for ((i = 0; i < 120; i++)); do
+  kill -0 "$shell_pid"
+  before="$(owner 2>/dev/null)" && break
+  sleep .1
+done
+[[ -n "$before" ]]
+xmessage -name restart-test -buttons OK:0 'Persistent X11 application' >/dev/null 2>&1 &
+client_pid=$!
+window=''
+for ((i = 0; i < 50; i++)); do
+  window="$(xdotool search --onlyvisible --classname "^restart-test$" 2>/dev/null)" && break
+  sleep .1
+done
+[[ -n "$window" ]]
+
+for ((i = 0; i < 40; i++)); do
+  if busctl --user introspect org.gnome.Shell "$path" "$interface" 2>/dev/null | grep -q "^.Restart "; then break; fi
+  sleep .1
+done
+# This is the command agents use.
+busctl --user call org.gnome.Shell "$path" "$interface" Restart
+
+after=''
+for ((i = 0; i < 150; i++)); do
+  after="$(owner 2>/dev/null)" || after=''
+  if [[ -n "$after" && "$after" != "$before" ]] &&
+     busctl --user introspect org.gnome.Shell "$path" "$interface" 2>/dev/null | grep -q "^.Restart "; then break; fi
+  sleep .1
+done
+[[ -n "$after" && "$after" != "$before" ]]
+busctl --user introspect org.gnome.Shell "$path" "$interface" | grep "^.Restart "
+kill -0 "$client_pid"
+xwininfo -id "$window" | grep -q "Map State: IsViewable"
+[[ "$(gsettings get org.gnome.shell disable-user-extensions)" == false ]]
+[[ "$(gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell \
+  --method org.gnome.Shell.Eval '1 + 1')" == "(false, '')" ]]
+uninstall_gnome_shell_reload
+[[ "$(gsettings get org.gnome.shell enabled-extensions)" == "['preserve-test@local']" ]]
+[[ ! -e "$XDG_DATA_HOME/gnome-shell/extensions/$uuid" ]]
+for ((i = 0; i < 50; i++)); do
+  if ! busctl --user introspect org.gnome.Shell "$path" "$interface" 2>/dev/null | grep -q '^.Restart '; then break; fi
+  sleep .1
+done
+if busctl --user call org.gnome.Shell "$path" "$interface" Restart; then exit 1; fi
+printf 'Restarted Shell (%s -> %s), preserved window %s, and Eval stayed locked.\n' "$before" "$after" "$window"
+SESSION

@@ -1,0 +1,6 @@
+{
+  "uuid": "gnome-shell-reload@local",
+  "name": "X11 Shell Restart",
+  "description": "Exposes the in-place X11 GNOME Shell restart on the session bus.",
+  "shell-version": ["46"]
+}

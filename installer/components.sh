@@ -25,6 +25,7 @@ ISC_PREFLIGHT="ensure_session_bus"
 ISC_COMPONENTS=(
   "log_retention|Bound system journal and syslog growth|on|configure_log_retention|detect_log_retention"
   "x11_session|Use X11 for GDM logins (disable Wayland)|on|configure_x11_session|detect_x11_session"
+  "gnome_shell_reload|Keyboard-free GNOME Shell reload on X11|on|configure_gnome_shell_reload|detect_gnome_shell_reload|uninstall_gnome_shell_reload"
   "rtc|Local-time RTC (dual-boot clock fix)|on|configure_rtc|detect_rtc|uninstall_rtc"
   "clock_calendar|Clock and calendar display|on|configure_clock_calendar|detect_clock_calendar|uninstall_clock_calendar"
   "disable_auto_lock|Disable screen auto-lock|on|configure_disable_auto_lock|detect_disable_auto_lock|uninstall_disable_auto_lock"
