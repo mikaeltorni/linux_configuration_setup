@@ -181,8 +181,8 @@ shell:
 "$HOME/.local/bin/gnome-shell-reload"
 ```
 
-The command takes no arguments. It plays two 0.8-second beeps separated by
-a 0.2-second gap, waits another 0.2 seconds, then plays a 1.5-second beep.
+The command takes no arguments. It plays two 0.65-second beeps separated by
+a 0.35-second gap, waits another 0.35 seconds, then plays a 1.5-second beep.
 It requests the restart once playback finishes. Playback uses the current
 desktop audio output and volume. The full setup includes `paplay` from
 `pulseaudio-utils`. Standalone installs need the same package and a working
