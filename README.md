@@ -184,9 +184,9 @@ shell:
 The command takes no arguments. It plays two 0.65-second beeps separated by
 a 0.35-second gap, waits another 0.35 seconds, then plays a 1.5-second beep.
 It requests the restart once playback finishes. Playback uses the current
-desktop audio output at a reduced volume: `paplay --volume=19661`, about 30%
-of full scale, so the beeps sound at least 2x quieter than the default. The
-full setup includes `paplay` from
+desktop audio output at a reduced volume: `paplay --volume=42599`, about 65%
+of full scale, halfway between a quiet 30% warning and the full-volume
+default. The full setup includes `paplay` from
 `pulseaudio-utils`. Standalone installs need the same package and a working
 desktop audio session. A playback error cancels the restart.
 
