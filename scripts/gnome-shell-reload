@@ -4,9 +4,9 @@ set -euo pipefail
 
 restart_bus=(busctl --user --timeout=10s)
 restart_destination=(org.gnome.Shell /org/gnome/Shell/Restart org.mtkstack.GnomeShellRestart)
-# Playback volume on paplay's 0...65536 linear scale: about 30% of full scale,
-# i.e. at least 2x quieter than the default 65536.
-warning_volume=19661
+# Playback volume on paplay's 0...65536 linear scale: about 65% of full scale,
+# halfway between the too-quiet 19661 (~30%) and the original full 65536.
+warning_volume=42599
 
 # Check that the desktop has registered its in-place X11 restart method.
 # Parameters: none. Returns: zero if the restart is available.

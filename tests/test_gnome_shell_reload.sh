@@ -117,8 +117,9 @@ mkdir "$scratch/bin"
 cat >"$scratch/bin/paplay" <<'AUDIO'
 #!/usr/bin/env bash
 set -euo pipefail
-# The warning WAV is the last argument; playback must stay at least 2x
-# quieter than full volume (paplay scale 0...65536, so volume <= 32768).
+# The warning WAV is the last argument; playback must stay clearly audible
+# but below full volume (paplay scale 0...65536: louder than the too-quiet
+# 19661, quieter than the original full 65536).
 [[ -s "${@: -1}" ]]
 volume=''
 for arg in "$@"; do
@@ -126,7 +127,7 @@ for arg in "$@"; do
     --volume=*) volume="${arg#--volume=}" ;;
   esac
 done
-[[ "$volume" =~ ^[0-9]+$ ]] && (( volume <= 32768 ))
+[[ "$volume" =~ ^[0-9]+$ ]] && (( volume > 19661 && volume < 65536 ))
 [[ "$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
   org.freedesktop.DBus GetNameOwner s org.gnome.Shell)" == "$OWNER_BEFORE" ]]
 printf 'playback started\n' >>"$AUDIO_LOG"
