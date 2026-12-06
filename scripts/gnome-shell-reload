@@ -4,6 +4,9 @@ set -euo pipefail
 
 restart_bus=(busctl --user --timeout=10s)
 restart_destination=(org.gnome.Shell /org/gnome/Shell/Restart org.mtkstack.GnomeShellRestart)
+# Playback volume on paplay's 0...65536 linear scale: about 30% of full scale,
+# i.e. at least 2x quieter than the default 65536.
+warning_volume=19661
 
 # Check that the desktop has registered its in-place X11 restart method.
 # Parameters: none. Returns: zero if the restart is available.
@@ -19,13 +22,14 @@ require_restart_method() {
   return "$status"
 }
 
-# Play the complete warning and request the restart only after playback succeeds.
+# Play the complete warning at the reduced warning volume and request the
+# restart only after playback succeeds.
 # Parameters: $1 - path to the installed warning WAV. Returns: command status.
 restart_shell() {
   printf 'warning=%s\n' "$1" >&2
   local warning="$1" status=0
   require_restart_method || return 1
-  if timeout 8s paplay "$warning"; then
+  if timeout 8s paplay --volume="$warning_volume" "$warning"; then
     "${restart_bus[@]}" call "${restart_destination[@]}" Restart || status=$?
   else
     printf 'The restart warning could not play. Check paplay (pulseaudio-utils) and the desktop audio session.\n' >&2
