@@ -7,10 +7,19 @@
 #   - configure_favorites(): Configure GNOME dock favorites.
 #   - configure_terminal_dark_theme(): Set terminal to dark background with light text.
 #   - configure_display_refresh(): Configure display refresh rate settings.
-#   - configure_uv_autostart(): Install the UV package manager (no GUI autostart).
+#   - configure_uv_autostart(): Install the pinned, sha256-verified UV release (no GUI autostart).
 #   - configure_app_rules_extension(): Retired compatibility entrypoint; owner is linux_workspaces_setup.
 
 FAVORITES_STATE_FILE="$TARGET_HOME/.local/state/linux-configuration-setup-favorites"
+
+# Pinned UV release installed by configure_uv_autostart. The release tarball
+# is downloaded from GitHub releases and verified against UV_TARBALL_SHA256
+# before anything is extracted or installed — never from a piped install
+# script. UV_VERSION is the release tag (2026-11-24); bumping it requires a
+# new audited sha256 pin.
+UV_VERSION="0.13.10"
+UV_TARBALL_SHA256="bf65ac1a0af10f92c522d91ac096c7c0a39657647b155577e7836c2cbbb4526c"
+UV_TARBALL_URL="https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz"
 
 # detect_terminal_desktop — Detect the preferred installed terminal emulator.
 #   Args: none.
@@ -334,12 +343,46 @@ configure_display_refresh() {
   return "$status"
 }
 
-# configure_uv_autostart — Install the UV Python package manager for the target
-#   user and remove any stale autostart entry so UV never launches as a GUI app.
-#   Args: none. Returns: 0 (installation is best-effort).
+# configure_uv_autostart — Install the pinned UV Python package manager for the
+#   target user from GitHub releases with mandatory sha256 verification, and
+#   remove any stale autostart entry so UV never launches as a GUI app. The
+#   tarball and its .sha256 sidecar are downloaded, the tarball hash must equal
+#   the pinned UV_TARBALL_SHA256 constant, and only then are uv and uvx
+#   installed into ~/.local/bin. No piped install script is ever executed.
+#   Args: none. Returns: 0 (installation is best-effort; a failed download or
+#     a hash mismatch never installs anything).
 configure_uv_autostart() {
-  msg "Ensuring UV is installed and not autostarting as a GUI app"
-  run_as_target bash -lc 'curl -LsSf https://astral.sh/uv/install.sh | sh' || true
+  msg "Ensuring UV ${UV_VERSION} is installed (pinned GitHub release, sha256-verified) and not autostarting as a GUI app"
+  if ! run_as_target bash -euo pipefail -c '
+    # Pinned, hash-verified uv install. Fails closed on any download or hash
+    # mismatch; nothing is extracted or installed unless the tarball sha256
+    # equals the pinned constant and the release .sha256 sidecar agrees.
+    set -euo pipefail
+    tarball_url="$1" expected_sha256="$2" version="$3"
+    bin_dir="$HOME/.local/bin"
+    tmpdir="$(mktemp -d)"
+    trap "rm -rf \"$tmpdir\"" EXIT
+    tarball="$tmpdir/uv.tar.gz"
+    sidecar="$tmpdir/uv.tar.gz.sha256"
+    curl -fsSL "$tarball_url" -o "$tarball"
+    curl -fsSL "$tarball_url.sha256" -o "$sidecar"
+    actual_sha256="$(sha256sum "$tarball" | cut -d" " -f1)"
+    if [ "$actual_sha256" != "$expected_sha256" ]; then
+      echo "uv tarball sha256 mismatch: expected $expected_sha256, got $actual_sha256" >&2
+      exit 1
+    fi
+    if ! grep -q "$expected_sha256" "$sidecar"; then
+      echo "uv release .sha256 sidecar does not contain the pinned hash $expected_sha256" >&2
+      exit 1
+    fi
+    tar -xzf "$tarball" -C "$tmpdir"
+    install -d -m 0755 "$bin_dir"
+    install -m 0755 "$tmpdir"/uv-*/uv "$bin_dir/uv"
+    install -m 0755 "$tmpdir"/uv-*/uvx "$bin_dir/uvx"
+    echo "Installed uv $version and uvx into $bin_dir"
+  ' bash "$UV_TARBALL_URL" "$UV_TARBALL_SHA256" "$UV_VERSION"; then
+    log "error" "configure_uv_autostart: pinned uv $UV_VERSION install failed (download or sha256 mismatch); keeping any existing uv"
+  fi
   run_as_target rm -f "$TARGET_HOME/.config/autostart/uv-python.desktop" || true
   log "info" "Deploying UV supply-chain config from $CONFIG_DIR/uv/uv.toml"
   run_as_target install -D -m 0644 \

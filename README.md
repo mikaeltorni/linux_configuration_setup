@@ -65,7 +65,9 @@ This repository configures the GNOME desktop environment after base packages are
 - **Seagate disks**: Mount present volumes whose labels start with `Seagate` at graphical login through UDisks, using the same `/media/$USER/<label>` path as Files. Missing disks are skipped.
 - **App workspace rules** are installed by `linux_workspaces_setup`, the sole owner of `app-rules@local`.
 - **Active-monitor placement**: Uses the standalone owner when available, with a bundled fallback. Both paths install `~/.local/bin/pin-window-to-active-monitor.sh`, a runtime helper that moves a window to the monitor containing the mouse pointer. The open-kitty-and-sort hotkey (`linux_hotkey_window_tools`) calls it so newly-launched kitty windows stay on the active monitor even when the workspace is crowded and GNOME would have placed them on a different display.
-- **UV package manager**: Install astral.sh/uv, deploy the global rolling 24-hour supply-chain cutoff, and disable GUI autostart
+- **UV package manager**: Install the pinned `uv` 0.13.10 release from GitHub releases
+  (mandatory sha256 verification against a pinned hash — never a piped install script),
+  deploy the global rolling 24-hour supply-chain cutoff, and disable GUI autostart
 - **tmux defaults with full chat history**: Deploy `configs/tmux/.tmux.conf` to
   the target user's home with tmux's maximum accepted history limit
   (`2147483647` lines), which is effectively uncapped for complete agent chats
