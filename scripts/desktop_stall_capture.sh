@@ -65,7 +65,7 @@ dump_episode() {
     nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total,pstate --format=csv 2>/dev/null || true
     echo "=== top cpu ==="
     ps -eo pid,pcpu,rss,stat,comm,args --sort=-pcpu 2>/dev/null | head -20 || true
-    echo "=== phrase_automation ==="
+    echo "=== Linux Keyboard Workflows ==="
     tmux display-message -p -t phrase_automation:app '#{pane_start_command}' 2>/dev/null || true
     tmux show-environment -t phrase_automation 2>/dev/null | grep PHRASE || true
     pgrep -af 'python3 main.py' 2>/dev/null | grep -v grep || true
@@ -76,7 +76,7 @@ dump_episode() {
       | grep -E "config/udev: (Adding|Removing) input|section-interceptor|section-wheel|Adding input device MFG|SYN_DROPPED|lagging behind" \
       | tail -80 || true
     echo "=== recent uinput_created (live + worktrees, 10 min) ==="
-    find /home/mk/projects/phrase_automation /home/mk/projects/.worktrees/phrase_automation \
+    find "$HOME/projects/linux_keyboard_workflows" "$HOME/projects/.worktrees/linux_keyboard_workflows" \
       -name phrase_automation.log -mmin -10 2>/dev/null \
       | while read -r logf; do
           hits="$(grep -E "uinput_created|uinput_closed" "$logf" 2>/dev/null | tail -20 || true)"
