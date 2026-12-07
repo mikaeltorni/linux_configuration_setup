@@ -8,6 +8,8 @@ import base64
 import json
 import logging
 import os
+import shutil
+import subprocess
 from pathlib import Path
 
 import gi
@@ -138,9 +140,19 @@ def create_raw_item(
         raise RuntimeError(f"Secret Service requested an unexpected prompt for {label!r}")
 
 
+def destroy_snapshot(path: Path) -> None:
+    """Delete an exported snapshot immediately after use. Parameters: path - snapshot file to destroy. Returns: nothing; a missing file is not an error."""
+    print(f"destroy_snapshot: path={path}")
+    if shutil.which("shred"):
+        subprocess.run(["shred", "-u", "--", str(path)], check=False)
+    if path.exists() or path.is_symlink():
+        path.unlink(missing_ok=True)
+    print("destroy_snapshot: exit=0")
+
+
 @log_call(LOGGER, logging.INFO)
 def import_items(path: Path) -> int:
-    """Restore snapshot items into Login and make it the default collection."""
+    """Restore snapshot items into Login, make it default, then destroy the snapshot. Parameters: path - exported JSON snapshot. Returns: restored item count."""
     with path.open(encoding="utf-8") as handle:
         items = json.load(handle)
 
@@ -159,6 +171,9 @@ def import_items(path: Path) -> int:
         )
     LOGGER.info("Restored %d keyring item(s) from %s", len(items), path)
     print(f"Restored {len(items)} keyring item(s)")
+    # The snapshot holds every secret value: remove it (shred -u when
+    # available, else unlink) immediately after a successful import.
+    destroy_snapshot(path)
     return len(items)
 
 

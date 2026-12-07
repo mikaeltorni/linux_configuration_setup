@@ -1,7 +1,29 @@
 #!/usr/bin/env bash
 # Configure GNOME Keyring for prompt-free automatic-login sessions.
 
+# _keyring_destroy_snapshot — securely delete an exported snapshot file.
+#   Uses shred -u when available (overwrites the bytes first) and falls back
+#   to rm -f. Never prints or logs the file's contents.
+# Parameters: snapshot - path to the exported JSON snapshot (may be empty).
+# Returns: 0 (a missing file is not an error).
+_keyring_destroy_snapshot() {
+  local snapshot="${1:-}"
+  printf 'snapshot=%s\n' "${snapshot:-<none>}" >&2
+  [ -n "$snapshot" ] || return 0
+  if run_as_target test -e "$snapshot"; then
+    if run_as_target command -v shred >/dev/null 2>&1; then
+      run_as_target shred -u -- "$snapshot" || run_as_target rm -f -- "$snapshot" || true
+    else
+      run_as_target rm -f -- "$snapshot" || true
+    fi
+  fi
+  printf '0\n' >&2
+  return 0
+}
+
 # _build_passwordless_keyring — Restore items into an isolated empty-password keyring.
+#   The exported snapshot is destroyed (shred -u when available, else rm -f)
+#   immediately after the import, before the verification check runs.
 # Parameters: snapshot - protected JSON; staging_home - isolated home; helper - native command.
 # Returns: isolated restore/check status without touching the running keyring.
 _build_passwordless_keyring() {
@@ -14,10 +36,12 @@ _build_passwordless_keyring() {
     XDG_RUNTIME_DIR="$staging_home/runtime" \
     GNOME_KEYRING_CONTROL="$staging_home/runtime/keyring" \
     dbus-run-session -- bash -euo pipefail -c '
+      umask 077
       install -d -m 0700 "$XDG_RUNTIME_DIR"
       printf "\n" | gnome-keyring-daemon --login >/dev/null
       gnome-keyring-daemon --start --components=secrets >/dev/null
       "$1" import "$2"
+      if command -v shred >/dev/null 2>&1; then shred -u -- "$2" || rm -f -- "$2"; else rm -f -- "$2"; fi
       "$1" check
     ' bash "$helper" "$snapshot"
 }
@@ -69,11 +93,30 @@ _stage_passwordless_keyring() {
 
 # configure_passwordless_keyring — Keep Secret Service but remove unlock
 # prompts. The replacement is staged while the desktop is running and activated
-# before gnome-keyring-daemon starts on the next boot.
+# before gnome-keyring-daemon starts on the next boot. This is a
+# security-weakening option: it runs as the default-on `passwordless_keyring`
+# installer component and can be skipped explicitly with
+# PASSWORDLESS_KEYRING=off (default on; any other value is rejected and changes
+# nothing), which leaves the login keyring password-protected.
 # Parameters: none; installer globals identify target home and runtime.
 # Returns: migration/staging status; no secret content is printed.
 configure_passwordless_keyring() {
   local helper
+  local requested_state="${PASSWORDLESS_KEYRING:-on}"
+  case "$requested_state" in
+    on)
+      ;;
+    off)
+      msg "Keeping the login keyring password-protected (PASSWORDLESS_KEYRING=off)"
+      log "info" "PASSWORDLESS_KEYRING requested state: off — skipping the prompt-free keyring migration"
+      return 0
+      ;;
+    *)
+      msg "Invalid PASSWORDLESS_KEYRING value '$requested_state' (expected on or off)"
+      log "error" "Invalid PASSWORDLESS_KEYRING value: $requested_state"
+      return 2
+      ;;
+  esac
   local state_dir="$TARGET_HOME/.local/state/linux-configuration-setup"
   local marker="$state_dir/passwordless-keyring-v1"
   local pending_dir="$state_dir/passwordless-keyring-pending"
@@ -121,6 +164,8 @@ configure_passwordless_keyring() {
   log "debug" "configure_passwordless_keyring: using native Secret Service migration"
 
   migration_dir="$(run_as_target mktemp -d "$RUNTIME_DIR/keyring-migration.XXXXXX")" || return
+  # The migration directory holds exported secrets: keep it 0700.
+  run_as_target chmod 0700 "$migration_dir" || return
   snapshot="$migration_dir/items.json"
   staging_home="$migration_dir/staging-home"
 
@@ -129,6 +174,14 @@ configure_passwordless_keyring() {
     # the existing Login keyring also accepts the empty automatic-login password.
     if ! run_as_target "$helper" export "$snapshot"; then
       log "error" "Could not snapshot the unlocked Login keyring"
+      _keyring_destroy_snapshot "$snapshot"
+      run_as_target rm -rf "$migration_dir"
+      return 1
+    fi
+    # The exported snapshot contains secret values: force mode 0600.
+    if ! run_as_target chmod 0600 "$snapshot"; then
+      log "error" "Could not restrict $snapshot to mode 0600"
+      _keyring_destroy_snapshot "$snapshot"
       run_as_target rm -rf "$migration_dir"
       return 1
     fi
@@ -137,11 +190,13 @@ configure_passwordless_keyring() {
   msg "Applying the prompt-free keyring unlock path"
   if ! run_as_target systemctl --user restart gnome-keyring-daemon.service; then
     log "error" "Could not restart GNOME Keyring with the prompt-free unlock override"
+    _keyring_destroy_snapshot "$snapshot"
     run_as_target rm -rf "$migration_dir"
     return 1
   fi
   if run_as_target "$helper" check >/dev/null 2>&1; then
     run_as_target install -D -m 0600 /dev/null "$marker"
+    _keyring_destroy_snapshot "$snapshot"
     run_as_target rm -rf "$migration_dir"
     msg "Prompt-free login keyring is already configured"
     return 0
@@ -149,6 +204,7 @@ configure_passwordless_keyring() {
 
   if ! run_as_target test -f "$snapshot"; then
     log "error" "Login keyring is password-protected; unlock it once and rerun the passwordless_keyring component"
+    _keyring_destroy_snapshot "$snapshot"
     run_as_target rm -rf "$migration_dir"
     return 1
   fi
@@ -157,10 +213,14 @@ configure_passwordless_keyring() {
      ! _stage_passwordless_keyring "$staging_home" "$pending_dir" ||
      ! _install_keyring_activation; then
     log "error" "Could not stage the passwordless Login keyring"
+    _keyring_destroy_snapshot "$snapshot"
     run_as_target rm -rf "$pending_dir" "$migration_dir"
     return 1
   fi
 
+  # _build_passwordless_keyring already shredded the snapshot immediately
+  # after import; destroy again defensively in case any copy remains.
+  _keyring_destroy_snapshot "$snapshot"
   run_as_target rm -rf "$migration_dir"
   msg "Passwordless Login keyring staged without changing the running keyring"
   msg "It will activate before GNOME Keyring starts on the next reboot"

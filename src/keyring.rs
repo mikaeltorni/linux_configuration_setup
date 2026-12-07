@@ -285,7 +285,24 @@ fn read_snapshot(path: &Path) -> Result<Vec<(SnapshotItem, Vec<u8>)>> {
         .collect()
 }
 
+/// Destroy an exported snapshot immediately after import, shredding when possible.
+/// Parameters: path - snapshot file to remove; a missing file is not an error.
+/// Returns: nothing; the file is always unlinked when shred is absent or fails.
+fn destroy_snapshot(path: &Path) {
+    let shredded = std::process::Command::new("shred")
+        .args(["-u", "--"])
+        .arg(path)
+        .status()
+        .map(|status| status.success())
+        .unwrap_or(false);
+    if !shredded {
+        let _ = fs::remove_file(path);
+    }
+}
+
 /// Restore validated snapshot records into Login and select its default alias.
+/// The snapshot is destroyed (shred -u when available, else unlink) immediately
+/// after a successful restore so no secret copy remains on disk.
 /// Parameters: path - snapshot to restore into the already-unlocked destination.
 /// Returns: original restore count message or content-free failure.
 fn import_items(path: &Path) -> Result<String> {
@@ -296,6 +313,7 @@ fn import_items(path: &Path) -> Result<String> {
     for (item, bytes) in &items {
         service.create_item(login, item, bytes)?;
     }
+    destroy_snapshot(path);
     Ok(format!("Restored {} keyring item(s)\n", items.len()))
 }
 

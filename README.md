@@ -65,7 +65,9 @@ This repository configures the GNOME desktop environment after base packages are
 - **Seagate disks**: Mount present volumes whose labels start with `Seagate` at graphical login through UDisks, using the same `/media/$USER/<label>` path as Files. Missing disks are skipped.
 - **App workspace rules** are installed by `linux_workspaces_setup`, the sole owner of `app-rules@local`.
 - **Active-monitor placement**: Uses the standalone owner when available, with a bundled fallback. Both paths install `~/.local/bin/pin-window-to-active-monitor.sh`, a runtime helper that moves a window to the monitor containing the mouse pointer. The open-kitty-and-sort hotkey (`linux_hotkey_window_tools`) calls it so newly-launched kitty windows stay on the active monitor even when the workspace is crowded and GNOME would have placed them on a different display.
-- **UV package manager**: Install astral.sh/uv, deploy the global rolling 24-hour supply-chain cutoff, and disable GUI autostart
+- **UV package manager**: Install the pinned `uv` 0.13.10 release from GitHub releases
+  (mandatory sha256 verification against a pinned hash — never a piped install script),
+  deploy the global rolling 24-hour supply-chain cutoff, and disable GUI autostart
 - **tmux defaults with full chat history**: Deploy `configs/tmux/.tmux.conf` to
   the target user's home with tmux's maximum accepted history limit
   (`2147483647` lines), which is effectively uncapped for complete agent chats
@@ -132,6 +134,8 @@ writes and mocks all service changes.
 | `SELECTED_STARTUP_APPS` | _(unset)_ | Internal master handoff: semicolon-separated selected launcher groups; pipe separates filename alternatives |
 | `MANAGED_STARTUP_APPS` | _(unset)_ | Internal master handoff: complete startup-capable launcher set. It is the reconciler's authority boundary — persisted entries outside it are preserved, so a partial handoff never deletes startup apps it was not told about |
 | `KITTY_IGNORE_APOSTROPHE` | `on` | `on` consumes unmodified apostrophes outside tmux; `off` removes the filter (`kitty_ignore_apostrophe` component) |
+| `DISABLE_AUTO_LOCK` | `on` | `on` disables screen auto-lock/idle activation; `off` keeps GNOME's stock lock behavior (`disable_auto_lock` component) |
+| `PASSWORDLESS_KEYRING` | `on` | `on` migrates the login keyring to prompt-free; `off` keeps the login keyring password-protected (`passwordless_keyring` component) |
 | `TARGET_HOME_OVERRIDE` | Target user's passwd home | Override the target home for isolated installer tests/automation |
 | `CURSOR_SOURCE_FILE` | bundled `purple_cross.cur` | Path to your own cursor image (`cursor_theme` component) |
 
@@ -267,7 +271,10 @@ All configuration steps are idempotent:
 
 The `passwordless_keyring` component keeps Secret Service enabled but removes
 its at-rest password. This prevents unlock dialogs during automatic login and
-when applications access stored credentials. Existing items are migrated into
+when applications access stored credentials. Because this weakens at-rest
+protection, it is an explicit, default-on installer component: run with
+`PASSWORDLESS_KEYRING=off` (or deselect the component) to keep the login
+keyring password-protected. Existing items are migrated into
 a verified replacement. Fresh automatic-login keyrings are first unlocked
 silently through the empty-password service override; the migration helper
 never opens a graphical authentication dialog. A genuinely password-protected
@@ -398,7 +405,10 @@ This repo is run **after** `linux_installations_setup` has cloned it. It require
   `Alt+F2` → `r` reload. On Wayland, activation requires a new graphical login.
 - PWAs (Monkeytype, ChatGPT, Claude, etc.) are installed manually from Chrome — this repo no longer creates their desktop entries, icons, or autostart files. Once you have installed a PWA, the `app-rules@local` extension assigns its window to the mapped workspace. Monkeytype is excluded from pointer-monitor placement so that pin can keep it on monitor 2. If a PWA does not land on its workspace, verify the extension is enabled and that the PWA's window class matches a rule.
 - `bash install.sh --select dash_to_panel` installs the pinned v73 release
-  and configures an isolated bottom panel on each monitor. Reconfigure with
+  (the downloaded zip must match the mandatory pinned sha256
+  `1a91f6f1…55e3e4` — override the URL with `DASH_TO_PANEL_EXTENSION_URL` and
+  the hash with a non-empty `DASH_TO_PANEL_EXTENSION_SHA256`; an empty hash
+  fails closed) and configures an isolated bottom panel on each monitor. Reconfigure with
   `bash install.sh --reconfigure dash_to_panel` to restore the bottom default
   and clear per-monitor position overrides. A failed download returns an error
   before the installer changes the active dock. On a first install, GNOME
@@ -451,9 +461,9 @@ or none, and **Enter** installs the selection. Components:
 | `gnome_shell_reload` | Keyboard-free GNOME Shell reload on X11 | on |
 | `rtc` | Local-time RTC (dual-boot clock fix) | on |
 | `clock_calendar` | Clock and calendar display | on |
-| `disable_auto_lock` | Disable screen auto-lock | on |
+| `disable_auto_lock` | Disable screen auto-lock (skip with `DISABLE_AUTO_LOCK=off`) | on |
 | `session_restart` | Restart and power off without returning to the login screen | on |
-| `passwordless_keyring` | Prompt-free login keyring | on |
+| `passwordless_keyring` | Prompt-free login keyring (skip with `PASSWORDLESS_KEYRING=off`) | on |
 | `dark_mode` | Color scheme and themes (override with `DESKTOP_COLOR_SCHEME`) | on |
 | `mouse_accel` | Disable mouse acceleration | on |
 | `hide_hotplug_joysticks` | Hide Crosswind/test uinput from Xorg (NVIDIA lag) | on |
