@@ -69,11 +69,30 @@ _stage_passwordless_keyring() {
 
 # configure_passwordless_keyring — Keep Secret Service but remove unlock
 # prompts. The replacement is staged while the desktop is running and activated
-# before gnome-keyring-daemon starts on the next boot.
+# before gnome-keyring-daemon starts on the next boot. This is a
+# security-weakening option: it runs as the default-on `passwordless_keyring`
+# installer component and can be skipped explicitly with
+# PASSWORDLESS_KEYRING=off (default on; any other value is rejected and changes
+# nothing), which leaves the login keyring password-protected.
 # Parameters: none; installer globals identify target home and runtime.
 # Returns: migration/staging status; no secret content is printed.
 configure_passwordless_keyring() {
   local helper
+  local requested_state="${PASSWORDLESS_KEYRING:-on}"
+  case "$requested_state" in
+    on)
+      ;;
+    off)
+      msg "Keeping the login keyring password-protected (PASSWORDLESS_KEYRING=off)"
+      log "info" "PASSWORDLESS_KEYRING requested state: off — skipping the prompt-free keyring migration"
+      return 0
+      ;;
+    *)
+      msg "Invalid PASSWORDLESS_KEYRING value '$requested_state' (expected on or off)"
+      log "error" "Invalid PASSWORDLESS_KEYRING value: $requested_state"
+      return 2
+      ;;
+  esac
   local state_dir="$TARGET_HOME/.local/state/linux-configuration-setup"
   local marker="$state_dir/passwordless-keyring-v1"
   local pending_dir="$state_dir/passwordless-keyring-pending"

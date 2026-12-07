@@ -4,7 +4,8 @@
 # Components:
 #   - configure_rtc(): Set RTC to local time via timedatectl.
 #   - configure_clock_calendar(): Enable weekday + week numbers in GNOME clock/calendar.
-#   - configure_disable_auto_lock(): Disable screen auto-lock (idle-delay=0, lock-enabled=false).
+#   - configure_disable_auto_lock(): Disable screen auto-lock (idle-delay=0, lock-enabled=false);
+#     skippable with DISABLE_AUTO_LOCK=off.
 #   - configure_session_restart(): Start Restart/Power Off immediately instead of
 #     returning to the login screen.
 #   - configure_dark_mode(): Configure the desktop color scheme (dark/light) and GTK/icon/user themes.
@@ -46,8 +47,28 @@ configure_clock_calendar() {
 # ── Screen lock configuration ────────────────────────────────────────────────
 
 # configure_disable_auto_lock — Disable screen auto-lock and idle activation.
-#   Args: none. Returns: 0 (each gsettings write is best-effort).
+#   This is a security-weakening option: it runs as the default-on
+#   `disable_auto_lock` installer component and can be skipped explicitly with
+#   DISABLE_AUTO_LOCK=off (default on; any other value is rejected and changes
+#   nothing). Skipping keeps GNOME's stock lock/idle behavior.
+#   Args: none. Returns: 0 when applied or explicitly skipped, 2 on an invalid
+#     DISABLE_AUTO_LOCK value (each gsettings write is best-effort).
 configure_disable_auto_lock() {
+  local requested_state="${DISABLE_AUTO_LOCK:-on}"
+  case "$requested_state" in
+    on)
+      ;;
+    off)
+      msg "Keeping screen auto-lock enabled (DISABLE_AUTO_LOCK=off)"
+      log "info" "DISABLE_AUTO_LOCK requested state: off — leaving lock/idle keys untouched"
+      return 0
+      ;;
+    *)
+      msg "Invalid DISABLE_AUTO_LOCK value '$requested_state' (expected on or off)"
+      log "error" "Invalid DISABLE_AUTO_LOCK value: $requested_state"
+      return 2
+      ;;
+  esac
   msg "Disabling screen auto-lock"
   user_gsettings set org.gnome.desktop.session idle-delay 0 || true
   user_gsettings set org.gnome.desktop.screensaver lock-enabled false || true

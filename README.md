@@ -134,6 +134,8 @@ writes and mocks all service changes.
 | `SELECTED_STARTUP_APPS` | _(unset)_ | Internal master handoff: semicolon-separated selected launcher groups; pipe separates filename alternatives |
 | `MANAGED_STARTUP_APPS` | _(unset)_ | Internal master handoff: complete startup-capable launcher set. It is the reconciler's authority boundary — persisted entries outside it are preserved, so a partial handoff never deletes startup apps it was not told about |
 | `KITTY_IGNORE_APOSTROPHE` | `on` | `on` consumes unmodified apostrophes outside tmux; `off` removes the filter (`kitty_ignore_apostrophe` component) |
+| `DISABLE_AUTO_LOCK` | `on` | `on` disables screen auto-lock/idle activation; `off` keeps GNOME's stock lock behavior (`disable_auto_lock` component) |
+| `PASSWORDLESS_KEYRING` | `on` | `on` migrates the login keyring to prompt-free; `off` keeps the login keyring password-protected (`passwordless_keyring` component) |
 | `TARGET_HOME_OVERRIDE` | Target user's passwd home | Override the target home for isolated installer tests/automation |
 | `CURSOR_SOURCE_FILE` | bundled `purple_cross.cur` | Path to your own cursor image (`cursor_theme` component) |
 
@@ -269,7 +271,10 @@ All configuration steps are idempotent:
 
 The `passwordless_keyring` component keeps Secret Service enabled but removes
 its at-rest password. This prevents unlock dialogs during automatic login and
-when applications access stored credentials. Existing items are migrated into
+when applications access stored credentials. Because this weakens at-rest
+protection, it is an explicit, default-on installer component: run with
+`PASSWORDLESS_KEYRING=off` (or deselect the component) to keep the login
+keyring password-protected. Existing items are migrated into
 a verified replacement. Fresh automatic-login keyrings are first unlocked
 silently through the empty-password service override; the migration helper
 never opens a graphical authentication dialog. A genuinely password-protected
@@ -453,9 +458,9 @@ or none, and **Enter** installs the selection. Components:
 | `gnome_shell_reload` | Keyboard-free GNOME Shell reload on X11 | on |
 | `rtc` | Local-time RTC (dual-boot clock fix) | on |
 | `clock_calendar` | Clock and calendar display | on |
-| `disable_auto_lock` | Disable screen auto-lock | on |
+| `disable_auto_lock` | Disable screen auto-lock (skip with `DISABLE_AUTO_LOCK=off`) | on |
 | `session_restart` | Restart and power off without returning to the login screen | on |
-| `passwordless_keyring` | Prompt-free login keyring | on |
+| `passwordless_keyring` | Prompt-free login keyring (skip with `PASSWORDLESS_KEYRING=off`) | on |
 | `dark_mode` | Color scheme and themes (override with `DESKTOP_COLOR_SCHEME`) | on |
 | `mouse_accel` | Disable mouse acceleration | on |
 | `hide_hotplug_joysticks` | Hide Crosswind/test uinput from Xorg (NVIDIA lag) | on |
