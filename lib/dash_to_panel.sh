@@ -11,7 +11,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/desktop_tools.sh"
 
 D2P_EXT_ID="${DASH_TO_PANEL_EXTENSION_ID:-dash-to-panel@jderose9.github.com}"
 D2P_EXT_URL="${DASH_TO_PANEL_EXTENSION_URL:-https://github.com/home-sweet-gnome/dash-to-panel/releases/download/v73/dash-to-panel%40jderose9.github.com_v73.zip}"
-# SHA256 verification disabled - using GitHub releases instead
+# Mandatory sha256 pin for the v73 release archive downloaded from the official
+# home-sweet-gnome/dash-to-panel GitHub release. DASH_TO_PANEL_EXTENSION_URL may
+# be overridden, but the archive is always hash-verified: override
+# DASH_TO_PANEL_EXTENSION_SHA256 only with another non-empty hash. An empty
+# value fails closed and aborts the install before anything is downloaded.
+D2P_EXT_SHA256="${DASH_TO_PANEL_EXTENSION_SHA256-1a91f6f1952821b8cb66b745f5633bd8c1d04e3fa6fb4787af2fba7dfb55e3e4}"
 
 d2p_ext_dir() { printf '%s\n' "$TARGET_HOME/.local/share/gnome-shell/extensions/$D2P_EXT_ID"; }
 
@@ -52,14 +57,27 @@ d2p_strv_contains() {
 
 # d2p_download_install - fetch + verify + extract the pinned EGO build, then pin
 d2p_download_install() {
-  local ext_dir tmpdir zip_file extracted shell_version
+  local ext_dir tmpdir zip_file extracted shell_version actual_sha256
   ext_dir="$(d2p_ext_dir)"
+  # Fail closed: an empty pinned hash never installs an unverified archive.
+  if [ -z "$D2P_EXT_SHA256" ]; then
+    msg "DASH_TO_PANEL_EXTENSION_SHA256 is empty — refusing to install an unverified Dash-to-Panel archive"
+    return 1
+  fi
   apt_install curl unzip
   tmpdir="$(mktemp -d)"
   zip_file="$tmpdir/$(basename "$D2P_EXT_URL")"
   msg "Downloading Dash-to-Panel from $D2P_EXT_URL"
   if ! curl -fsSL "$D2P_EXT_URL" -o "$zip_file"; then
     msg "Failed to download Dash-to-Panel"
+    rm -rf "$tmpdir"
+    return 1
+  fi
+  # Mandatory sha256 verification before anything is extracted or installed.
+  actual_sha256="$(sha256sum "$zip_file" | cut -d" " -f1)"
+  if [ "$actual_sha256" != "$D2P_EXT_SHA256" ]; then
+    msg "Dash-to-Panel archive sha256 mismatch (expected $D2P_EXT_SHA256, got $actual_sha256) — aborting install"
+    rm -rf "$tmpdir"
     return 1
   fi
   run_as_target rm -rf "$ext_dir"

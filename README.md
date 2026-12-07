@@ -405,7 +405,10 @@ This repo is run **after** `linux_installations_setup` has cloned it. It require
   `Alt+F2` → `r` reload. On Wayland, activation requires a new graphical login.
 - PWAs (Monkeytype, ChatGPT, Claude, etc.) are installed manually from Chrome — this repo no longer creates their desktop entries, icons, or autostart files. Once you have installed a PWA, the `app-rules@local` extension assigns its window to the mapped workspace. Monkeytype is excluded from pointer-monitor placement so that pin can keep it on monitor 2. If a PWA does not land on its workspace, verify the extension is enabled and that the PWA's window class matches a rule.
 - `bash install.sh --select dash_to_panel` installs the pinned v73 release
-  and configures an isolated bottom panel on each monitor. Reconfigure with
+  (the downloaded zip must match the mandatory pinned sha256
+  `1a91f6f1…55e3e4` — override the URL with `DASH_TO_PANEL_EXTENSION_URL` and
+  the hash with a non-empty `DASH_TO_PANEL_EXTENSION_SHA256`; an empty hash
+  fails closed) and configures an isolated bottom panel on each monitor. Reconfigure with
   `bash install.sh --reconfigure dash_to_panel` to restore the bottom default
   and clear per-monitor position overrides. A failed download returns an error
   before the installer changes the active dock. On a first install, GNOME
