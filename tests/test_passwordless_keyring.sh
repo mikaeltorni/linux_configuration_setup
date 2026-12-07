@@ -24,6 +24,12 @@ rg -q 'install -m 0644 "\$logging_lib"' "$ROOT_DIR/lib/keyring.sh"
 rg -q 'source "\$script_dir/logging.sh"' "$ACTIVATOR"
 rg -q 'dbus-run-session' "$ROOT_DIR/lib/keyring.sh"
 rg -q 'build_lcs_tools.sh.*--bin keyring-snapshot' "$ROOT_DIR/lib/keyring.sh"
+# The container fallback builder image is pinned to an explicit Rust version.
+rg -q 'RUST_IMAGE="\$\{LCS_RUST_IMAGE:-rust:1\.99\.1-bookworm\}"' "$ROOT_DIR/scripts/build_lcs_tools.sh"
+if rg -q 'rust:1-bookworm' "$ROOT_DIR/scripts/build_lcs_tools.sh"; then
+  echo "build_lcs_tools.sh still references the floating rust:1-bookworm image" >&2
+  exit 1
+fi
 rg -q '"\$helper" export' "$ROOT_DIR/lib/keyring.sh"
 rg -q 'systemctl --user restart gnome-keyring-daemon.service' "$ROOT_DIR/lib/keyring.sh"
 rg -q 'passwordless-keyring-pending' "$ROOT_DIR/lib/keyring.sh"

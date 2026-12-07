@@ -54,6 +54,15 @@ grep -Fq 'DASH_TO_PANEL_EXTENSION_URL' "$D2P_LIB" \
 grep -Fq 'DASH_TO_PANEL_EXTENSION_SHA256' "$D2P_LIB" \
   && pass "DASH_TO_PANEL_EXTENSION_SHA256 override hook is present" \
   || fail "DASH_TO_PANEL_EXTENSION_SHA256 override hook is present"
+grep -Fq 'DASH_TO_PANEL_DEFAULT_EXTENSION_URL="https://github.com/home-sweet-gnome/dash-to-panel/releases/download/v73/dash-to-panel%40jderose9.github.com_v73.zip"' "$D2P_LIB" \
+  && pass "default extension URL is a plain pinned constant" \
+  || fail "default extension URL is a plain pinned constant"
+grep -Fq 'DASH_TO_PANEL_DEFAULT_EXTENSION_SHA256="1a91f6f1952821b8cb66b745f5633bd8c1d04e3fa6fb4787af2fba7dfb55e3e4"' "$D2P_LIB" \
+  && pass "default extension sha256 is a plain pinned constant" \
+  || fail "default extension sha256 is a plain pinned constant"
+grep -Fq 'not set to a matching override' "$D2P_LIB" \
+  && pass "URL/SHA256 pair rule is wired in d2p_download_install" \
+  || fail "URL/SHA256 pair rule is wired in d2p_download_install"
 grep -Fq 'sha256sum "$zip_file"' "$D2P_LIB" \
   && pass "the downloaded zip is hashed with sha256sum before unzip" \
   || fail "the downloaded zip is hashed with sha256sum before unzip"
@@ -100,6 +109,39 @@ fi
 unset -f curl
 
 echo ""
+echo "--- pair rule: a lone URL override is refused before any download ---"
+CURL_LOG="$WORK/curl-pair.log"
+: >"$CURL_LOG"
+curl() {
+  printf 'curl %s\n' "$*" >>"$CURL_LOG"
+  local out="" args=("$@")
+  local i
+  for i in "${!args[@]}"; do
+    if [ "${args[$i]}" = "-o" ]; then out="${args[$((i + 1))]}"; fi
+  done
+  printf 'unpaired archive bytes' >"$out"
+  return 0
+}
+D2P_EXT_URL="https://example.invalid/dash-to-panel-unpaired.zip"
+D2P_EXT_SHA256="$DASH_TO_PANEL_DEFAULT_EXTENSION_SHA256"
+if d2p_download_install 2>/dev/null; then
+  fail "an unpaired URL override must abort the install"
+else
+  pass "an unpaired URL override aborts the install (fail closed)"
+fi
+if [ -s "$CURL_LOG" ]; then
+  fail "no download may happen for an unpaired URL override"
+else
+  pass "no download happens for an unpaired URL override"
+fi
+if [ -e "$(d2p_ext_dir)/metadata.json" ]; then
+  fail "nothing may be extracted for an unpaired URL override"
+else
+  pass "nothing is extracted for an unpaired URL override"
+fi
+unset -f curl
+
+echo ""
 echo "--- sha256 mismatch aborts before extraction ---"
 curl() {
   local out="" args=("$@")
@@ -110,8 +152,10 @@ curl() {
   printf 'tampered archive bytes' >"$out"
   return 0
 }
+# Paired override: URL differs from the default and the sha256 override is a
+# different value, so the pair rule passes and the hash check itself must fire.
 D2P_EXT_URL="https://example.invalid/dash-to-panel.zip"
-D2P_EXT_SHA256="1a91f6f1952821b8cb66b745f5633bd8c1d04e3fa6fb4787af2fba7dfb55e3e4"
+D2P_EXT_SHA256="0000000000000000000000000000000000000000000000000000000000000000"
 if d2p_download_install 2>/dev/null; then
   fail "sha256 mismatch must abort the install"
 else
