@@ -6,7 +6,7 @@
 #      `cargo build --release` then install into dist/lcs-tools.
 #   2. Existing fresh dist/lcs-tools only when cargo is unavailable and sources
 #      are not newer than the binary (offline / no-toolchain fallback).
-#   3. Docker/Podman rust:1-bookworm image when cargo is missing.
+#   3. Docker/Podman rust:1.99.1-bookworm image when cargo is missing.
 #
 # Usage:
 #   bash scripts/build_lcs_tools.sh           # build into dist/lcs-tools
@@ -19,7 +19,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 DIST_DIR="$REPO_ROOT/dist"
 BIN_NAME=lcs-tools
 PRINT_ONLY=0
-RUST_IMAGE="${LCS_RUST_IMAGE:-rust:1-bookworm}"
+RUST_IMAGE="${LCS_RUST_IMAGE:-rust:1.99.1-bookworm}"
 
 log() { printf '[build_lcs_tools] %s\n' "$*" >&2; }
 

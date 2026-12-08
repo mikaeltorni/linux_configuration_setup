@@ -10,13 +10,20 @@ source "$(dirname "${BASH_SOURCE[0]}")/desktop_tools.sh"
 # reboot. Provides detect/uninstall for the component lifecycle.
 
 D2P_EXT_ID="${DASH_TO_PANEL_EXTENSION_ID:-dash-to-panel@jderose9.github.com}"
-D2P_EXT_URL="${DASH_TO_PANEL_EXTENSION_URL:-https://github.com/home-sweet-gnome/dash-to-panel/releases/download/v73/dash-to-panel%40jderose9.github.com_v73.zip}"
+# Pinned defaults as plain constants. Pair rule (fail closed, see
+# d2p_download_install): a DASH_TO_PANEL_EXTENSION_URL that is set and differs
+# from the pinned default requires a matching DASH_TO_PANEL_EXTENSION_SHA256
+# override too; a lone URL override is refused before any download.
+DASH_TO_PANEL_DEFAULT_EXTENSION_URL="https://github.com/home-sweet-gnome/dash-to-panel/releases/download/v73/dash-to-panel%40jderose9.github.com_v73.zip"
+DASH_TO_PANEL_DEFAULT_EXTENSION_SHA256="1a91f6f1952821b8cb66b745f5633bd8c1d04e3fa6fb4787af2fba7dfb55e3e4"
+D2P_EXT_URL="${DASH_TO_PANEL_EXTENSION_URL:-$DASH_TO_PANEL_DEFAULT_EXTENSION_URL}"
 # Mandatory sha256 pin for the v73 release archive downloaded from the official
 # home-sweet-gnome/dash-to-panel GitHub release. DASH_TO_PANEL_EXTENSION_URL may
 # be overridden, but the archive is always hash-verified: override
-# DASH_TO_PANEL_EXTENSION_SHA256 only with another non-empty hash. An empty
-# value fails closed and aborts the install before anything is downloaded.
-D2P_EXT_SHA256="${DASH_TO_PANEL_EXTENSION_SHA256-1a91f6f1952821b8cb66b745f5633bd8c1d04e3fa6fb4787af2fba7dfb55e3e4}"
+# DASH_TO_PANEL_EXTENSION_SHA256 only with another non-empty hash that matches
+# the overridden URL. An empty value fails closed and aborts the install before
+# anything is downloaded.
+D2P_EXT_SHA256="${DASH_TO_PANEL_EXTENSION_SHA256-$DASH_TO_PANEL_DEFAULT_EXTENSION_SHA256}"
 
 d2p_ext_dir() { printf '%s\n' "$TARGET_HOME/.local/share/gnome-shell/extensions/$D2P_EXT_ID"; }
 
@@ -62,6 +69,15 @@ d2p_download_install() {
   # Fail closed: an empty pinned hash never installs an unverified archive.
   if [ -z "$D2P_EXT_SHA256" ]; then
     msg "DASH_TO_PANEL_EXTENSION_SHA256 is empty — refusing to install an unverified Dash-to-Panel archive"
+    return 1
+  fi
+  # Pair rule (fail closed): a URL override that differs from the pinned default
+  # must come with a matching DASH_TO_PANEL_EXTENSION_SHA256 override. A lone
+  # URL override (sha256 still at the default pin) is refused before any
+  # download, so a redirected URL can never ride on the default payload pin.
+  if [ "$D2P_EXT_URL" != "$DASH_TO_PANEL_DEFAULT_EXTENSION_URL" ] \
+    && [ "$D2P_EXT_SHA256" = "$DASH_TO_PANEL_DEFAULT_EXTENSION_SHA256" ]; then
+    msg "DASH_TO_PANEL_EXTENSION_URL is overridden to $D2P_EXT_URL but DASH_TO_PANEL_EXTENSION_SHA256 is not set to a matching override — refusing to download an unverified Dash-to-Panel archive"
     return 1
   fi
   apt_install curl unzip
