@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: If you cite this software, please use the metadata below.
+title: Linux Configuration Setup
+type: software
+authors:
+- given-names: Mikael
+  family-names: Törni
+repository-code: https://github.com/mikaeltorni/linux_configuration_setup
+abstract: Linux Configuration Setup is an Ubuntu GNOME desktop configuration installer
+  for users who want repeatable appearance, autostart, Kitty, and tmux settings.
+license: MIT
+keywords:
+- desktop-configuration
+- gnome
+- gsettings
+- ubuntu
