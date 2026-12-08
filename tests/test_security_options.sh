@@ -178,6 +178,16 @@ for f in $dupe_files; do
     *) fail "disable-user-extensions write outside component-owned files: $f" ;;
   esac
 done
+# Each component-owned disable-user-extensions write must be gated by the
+# DISABLE_USER_EXTENSIONS env option (default on; off skips with a log line;
+# any other value is rejected) via due_write_disable_user_extensions.
+for f in "$SCRIPT_DIR/lib/dash_to_panel.sh" "$SCRIPT_DIR/lib/active_monitor.sh"; do
+  if grep -q 'DISABLE_USER_EXTENSIONS' "$f" && grep -q 'due_write_disable_user_extensions' "$f"; then
+    pass "disable-user-extensions write in $f is gated by DISABLE_USER_EXTENSIONS"
+  else
+    fail "disable-user-extensions write in $f is gated by DISABLE_USER_EXTENSIONS"
+  fi
+done
 
 echo ""
 echo "Results: $PASS passed, $FAIL failed"

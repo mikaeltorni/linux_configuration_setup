@@ -524,6 +524,9 @@ GS_STATE="$TEST_HOME/gsettings-enabled.txt"
 printf "[]\n" >"$GS_STATE"
 export PATH="$TEST_HOME/bin:$PATH"
 mkdir -p "$TEST_HOME/bin"
+GS_DUE_LOG="$TEST_HOME/gsettings-due.log"
+: >"$GS_DUE_LOG"
+export ACTIVE_MONITOR_TEST_GS_DUE_LOG="$GS_DUE_LOG"
 
 cat >"$TEST_HOME/bin/gsettings" <<'GS'
 #!/usr/bin/env bash
@@ -548,6 +551,7 @@ if [ "$op" = "set" ] && [ "$schema" = "org.gnome.shell" ] && [ "$key" = "disable
   exit 0
 fi
 if [ "$op" = "set" ] && [ "$schema" = "org.gnome.shell" ] && [ "$key" = "disable-user-extensions" ]; then
+  printf 'set %s %s %s\n' "$schema" "$key" "${4:-}" >>"${ACTIVE_MONITOR_TEST_GS_DUE_LOG:?}"
   exit 0
 fi
 exit 0
@@ -650,6 +654,61 @@ if detect_active_monitor_placement && [ -f "$helper_dst" ] && [ -f "$ext_dst/pla
 else
   fail "reinstall restores helper and extension"
 fi
+
+echo ""
+echo "--- DISABLE_USER_EXTENSIONS env option gates the disable-user-extensions write ---"
+
+unset DISABLE_USER_EXTENSIONS || true
+
+# Capture the component's log lines so the skip message is observable even
+# though the deploy call site silences stderr (gsettings noise).
+AM_LOG_CAPTURE="$TEST_HOME/am-log-capture.txt"
+: >"$AM_LOG_CAPTURE"
+log() { printf '%s %s\n' "${1:-}" "${2:-}" >>"$AM_LOG_CAPTURE"; }
+
+# Default (unset) keeps the current behavior: the write happens.
+: >"$GS_DUE_LOG"
+out=""
+rc=0
+out="$(_active_monitor_deploy_extension 2>&1)" || rc=$?
+if [ "$rc" -eq 0 ] && grep -qF "set org.gnome.shell disable-user-extensions false" "$GS_DUE_LOG"; then
+  pass "unset DISABLE_USER_EXTENSIONS writes disable-user-extensions=false (default on)"
+else
+  fail "unset DISABLE_USER_EXTENSIONS writes disable-user-extensions=false (rc=$rc, log=$(cat "$GS_DUE_LOG"))"
+fi
+
+# on performs the write explicitly.
+: >"$GS_DUE_LOG"
+rc=0
+out="$(DISABLE_USER_EXTENSIONS=on _active_monitor_deploy_extension 2>&1)" || rc=$?
+if [ "$rc" -eq 0 ] && grep -qF "set org.gnome.shell disable-user-extensions false" "$GS_DUE_LOG"; then
+  pass "DISABLE_USER_EXTENSIONS=on writes disable-user-extensions=false"
+else
+  fail "DISABLE_USER_EXTENSIONS=on writes disable-user-extensions=false (rc=$rc, log=$(cat "$GS_DUE_LOG"))"
+fi
+
+# off skips the write with a log line and still succeeds.
+: >"$GS_DUE_LOG"
+: >"$AM_LOG_CAPTURE"
+rc=0
+out="$(DISABLE_USER_EXTENSIONS=off _active_monitor_deploy_extension 2>&1)" || rc=$?
+if [ "$rc" -eq 0 ] && ! grep -q "disable-user-extensions" "$GS_DUE_LOG" \
+   && grep -q "DISABLE_USER_EXTENSIONS=off" "$AM_LOG_CAPTURE"; then
+  pass "DISABLE_USER_EXTENSIONS=off skips the write with a log line"
+else
+  fail "DISABLE_USER_EXTENSIONS=off skips the write with a log line (rc=$rc, due-log=$(cat "$GS_DUE_LOG"), am-log=$(cat "$AM_LOG_CAPTURE"))"
+fi
+
+# Any other value is rejected with rc 2 and no write.
+: >"$GS_DUE_LOG"
+rc=0
+out="$(DISABLE_USER_EXTENSIONS=bogus _active_monitor_deploy_extension 2>&1)" || rc=$?
+if [ "$rc" -eq 2 ] && ! grep -q "disable-user-extensions" "$GS_DUE_LOG"; then
+  pass "invalid DISABLE_USER_EXTENSIONS value is rejected with rc 2 and no write"
+else
+  fail "invalid DISABLE_USER_EXTENSIONS value is rejected with rc 2 and no write (rc=$rc, log=$(cat "$GS_DUE_LOG"))"
+fi
+unset DISABLE_USER_EXTENSIONS
 
 # Cleanup
 rm -rf "$TEST_HOME"

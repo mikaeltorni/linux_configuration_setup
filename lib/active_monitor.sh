@@ -46,6 +46,33 @@ _active_monitor_strv_edit() {
   strv_edit "$@"
 }
 
+# due_write_disable_user_extensions — write
+# `gsettings set org.gnome.shell disable-user-extensions false` for the target
+# user, honoring the DISABLE_USER_EXTENSIONS installer env option: on (the
+# default when unset) performs the write; off skips the write with a log line;
+# any other value is rejected and nothing is written.
+# Parameters: none.
+# Returns: 0 when the write ran or was skipped; 2 when DISABLE_USER_EXTENSIONS
+#   has an invalid value; otherwise the gsettings exit status.
+due_write_disable_user_extensions() {
+  local requested_state="${DISABLE_USER_EXTENSIONS:-on}"
+  case "$requested_state" in
+    on)
+      run_as_target gsettings set org.gnome.shell disable-user-extensions false
+      ;;
+    off)
+      log "info" "DISABLE_USER_EXTENSIONS=off: skipping org.gnome.shell disable-user-extensions=false write"
+      msg "Keeping org.gnome.shell disable-user-extensions unchanged (DISABLE_USER_EXTENSIONS=off)"
+      return 0
+      ;;
+    *)
+      msg "Invalid DISABLE_USER_EXTENSIONS value '$requested_state' (expected on or off)"
+      log "error" "Invalid DISABLE_USER_EXTENSIONS value: $requested_state"
+      return 2
+      ;;
+  esac
+}
+
 # _active_monitor_deploy_helper — copy the pin-window CLI helper to ~/.local/bin.
 # Returns: 0 on success; 1 when the source script is missing.
 _active_monitor_deploy_helper() {
@@ -67,10 +94,12 @@ _active_monitor_deploy_helper() {
 }
 
 # _active_monitor_deploy_extension — copy and enable active-monitor-placement@local.
-# Returns: 0 on success or clean skip when source is missing; non-zero on hard fail.
+# Returns: 0 on success or clean skip when source is missing; 1 on hard fail;
+#   2 when DISABLE_USER_EXTENSIONS has an invalid value.
 _active_monitor_deploy_extension() {
   local ext_src="$ACTIVE_MONITOR_EXT_SRC"
   local ext_dst="$TARGET_HOME/$ACTIVE_MONITOR_EXT_DST_REL"
+  local rc=0
 
   if [ ! -d "$ext_src" ]; then
     log "error" "active-monitor-placement extension source missing at $ext_src"
@@ -103,7 +132,13 @@ _active_monitor_deploy_extension() {
   # Then call EnableExtension with a hard timeout (sync, bounded) so reconfigure
   # finishes ACTIVE without hanging the installer on a stuck session bus.
   log "info" "enabling user extensions and force-reactivating $ACTIVE_MONITOR_EXT_UUID"
-  run_as_target gsettings set org.gnome.shell disable-user-extensions false 2>/dev/null || true
+  # Best-effort write as before, but an invalid DISABLE_USER_EXTENSIONS value
+  # is rejected (return 2) instead of being silently ignored.
+  due_write_disable_user_extensions 2>/dev/null || rc=$?
+  if [ "$rc" -eq 2 ]; then
+    log "error" "_active_monitor_deploy_extension: invalid DISABLE_USER_EXTENSIONS value '$DISABLE_USER_EXTENSIONS'"
+    return 2
+  fi
   _active_monitor_strv_edit remove org.gnome.shell enabled-extensions "$ACTIVE_MONITOR_EXT_UUID"
   _active_monitor_strv_edit remove org.gnome.shell disabled-extensions "$ACTIVE_MONITOR_EXT_UUID"
   sleep 0.5
