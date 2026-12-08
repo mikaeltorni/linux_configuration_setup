@@ -129,15 +129,48 @@ d2p_download_install() {
   fi
 }
 
+# due_write_disable_user_extensions — write
+# `gsettings set org.gnome.shell disable-user-extensions false` for the target
+# user, honoring the DISABLE_USER_EXTENSIONS installer env option: on (the
+# default when unset) performs the write; off skips the write with a log line;
+# any other value is rejected and nothing is written.
+# Parameters: none.
+# Returns: 0 when the write ran or was skipped; 2 when DISABLE_USER_EXTENSIONS
+#   has an invalid value; otherwise the gsettings exit status.
+due_write_disable_user_extensions() {
+  local requested_state="${DISABLE_USER_EXTENSIONS:-on}"
+  case "$requested_state" in
+    on)
+      run_as_target gsettings set org.gnome.shell disable-user-extensions false
+      ;;
+    off)
+      log "info" "DISABLE_USER_EXTENSIONS=off: skipping org.gnome.shell disable-user-extensions=false write"
+      msg "Keeping org.gnome.shell disable-user-extensions unchanged (DISABLE_USER_EXTENSIONS=off)"
+      return 0
+      ;;
+    *)
+      msg "Invalid DISABLE_USER_EXTENSIONS value '$requested_state' (expected on or off)"
+      log "error" "Invalid DISABLE_USER_EXTENSIONS value: $requested_state"
+      return 2
+      ;;
+  esac
+}
+
 # Request the installed panel and hand off from Ubuntu Dock.
 # Parameters: $1 - live to confirm activation on the running Shell, or omitted
 #   when preparing the next graphical login.
-# Returns: zero when the panel is requested, nonzero if writing settings fails.
+# Returns: zero when the panel is requested, nonzero if writing settings fails,
+#   2 when DISABLE_USER_EXTENSIONS has an invalid value.
 d2p_reapply_enabled_state() {
   printf 'mode=%s\n' "${1:-login}" >&2
-  local mode="${1:-login}" status=0
+  local mode="${1:-login}" status=0 rc=0
   log "info" "Requesting Dash-to-Panel enablement ($mode)"
-  if ! run_as_target gsettings set org.gnome.shell disable-user-extensions false ||
+  due_write_disable_user_extensions || rc=$?
+  if [ "$rc" -eq 2 ]; then
+    printf '2\n' >&2
+    return 2
+  fi
+  if [ "$rc" -ne 0 ] ||
      ! d2p_strv_edit add org.gnome.shell enabled-extensions "$D2P_EXT_ID" ||
      ! d2p_strv_edit remove org.gnome.shell disabled-extensions "$D2P_EXT_ID"; then
     printf '1\n' >&2

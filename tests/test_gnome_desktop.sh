@@ -519,6 +519,40 @@ assert_file_contains "$D2P_REAPPLY_LOG" \
   "gsettings set org.gnome.shell disabled-extensions ['ubuntu-dock@ubuntu.com']" \
   "re-apply puts Ubuntu Dock on the disabled-extension list"
 
+echo ""
+echo "--- DISABLE_USER_EXTENSIONS gates the d2p_reapply_enabled_state write ---"
+unset DISABLE_USER_EXTENSIONS || true
+
+# off: the kill-switch write is skipped with a log line, the rest still runs.
+D2P_OFF_LOG="$TARGET_HOME/d2p-reapply-off.log"
+>"$D2P_OFF_LOG"
+run_as_target() { d2p_log_run_as_target "$D2P_OFF_LOG" "$@"; }
+rc=0
+DISABLE_USER_EXTENSIONS=off d2p_reapply_enabled_state >/dev/null 2>&1 || rc=$?
+assert_eq "0" "$rc" "DISABLE_USER_EXTENSIONS=off: re-apply still succeeds"
+if grep -q "disable-user-extensions" "$D2P_OFF_LOG"; then
+  fail "DISABLE_USER_EXTENSIONS=off: re-apply skips the disable-user-extensions write"
+else
+  pass "DISABLE_USER_EXTENSIONS=off: re-apply skips the disable-user-extensions write"
+fi
+assert_file_contains "$D2P_OFF_LOG" \
+  "gsettings set org.gnome.shell enabled-extensions ['$D2P_EXT_ID']" \
+  "DISABLE_USER_EXTENSIONS=off: re-apply still enables Dash-to-Panel"
+
+# invalid value: rejected with rc 2 and nothing is written.
+D2P_BAD_LOG="$TARGET_HOME/d2p-reapply-bad.log"
+>"$D2P_BAD_LOG"
+run_as_target() { d2p_log_run_as_target "$D2P_BAD_LOG" "$@"; }
+rc=0
+DISABLE_USER_EXTENSIONS=bogus d2p_reapply_enabled_state >/dev/null 2>&1 || rc=$?
+assert_eq "2" "$rc" "invalid DISABLE_USER_EXTENSIONS: re-apply is rejected with rc 2"
+if grep -q "gsettings set" "$D2P_BAD_LOG"; then
+  fail "invalid DISABLE_USER_EXTENSIONS: no gsettings writes happen"
+else
+  pass "invalid DISABLE_USER_EXTENSIONS: no gsettings writes happen"
+fi
+unset DISABLE_USER_EXTENSIONS || true
+
 # uninstall must drop the login hook and restore Ubuntu Dock membership.
 echo ""
 echo "--- uninstall_dash_to_panel removes login re-apply ---"
