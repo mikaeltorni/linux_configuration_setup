@@ -15,10 +15,17 @@ want repeatable appearance, autostart, Kitty, and tmux settings.
 
 ## Quick start
 
-Run as the target user in a GNOME desktop session. System components have separate sudo requirements.
+Clone the repository and list its installer components:
 
 ```bash
+git clone https://github.com/mikaeltorni/linux_configuration_setup.git
+cd linux_configuration_setup
 bash install.sh --list-components
+```
+
+Apply the dark color scheme in the target user's GNOME session and read back the setting. System components have separate sudo requirements.
+
+```bash
 bash install.sh --select dark_mode
 gsettings get org.gnome.desktop.interface color-scheme
 ```
