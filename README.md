@@ -141,6 +141,7 @@ writes and mocks all service changes.
 | `SELECTED_STARTUP_APPS` | _(unset)_ | Internal master handoff: semicolon-separated selected launcher groups; pipe separates filename alternatives |
 | `MANAGED_STARTUP_APPS` | _(unset)_ | Internal master handoff: complete startup-capable launcher set. It is the reconciler's authority boundary — persisted entries outside it are preserved, so a partial handoff never deletes startup apps it was not told about |
 | `KITTY_IGNORE_APOSTROPHE` | `on` | `on` consumes unmodified apostrophes outside tmux; `off` removes the filter (`kitty_ignore_apostrophe` component) |
+| `HIDE_NOTIFICATION_BANNERS` | `on` | `on` hides GNOME desktop notification banners (Do Not Disturb); `off` keeps stock notification banners (`hide_notification_banners` component) |
 | `DISABLE_AUTO_LOCK` | `on` | `on` disables screen auto-lock/idle activation; `off` keeps GNOME's stock lock behavior (`disable_auto_lock` component) |
 | `PASSWORDLESS_KEYRING` | `on` | `on` migrates the login keyring to prompt-free; `off` keeps the login keyring password-protected (`passwordless_keyring` component) |
 | `TARGET_HOME_OVERRIDE` | Target user's passwd home | Override the target home for isolated installer tests/automation |
@@ -180,6 +181,7 @@ KITTY_IGNORE_APOSTROPHE=on bash install.sh --select kitty_ignore_apostrophe
 | `org.gnome.desktop.interface` | `cursor-theme`, `cursor-size` | Purple Cross theme, 48 px | `cursor_theme` |
 | `org.gnome.desktop.interface` | `clock-show-weekday`, `clock-show-date` | `true` | `clock_calendar` |
 | `org.gnome.desktop.calendar` | `show-weekdate` | `true` | `clock_calendar` |
+| `org.gnome.desktop.notifications` | `show-banners` | `false` when `HIDE_NOTIFICATION_BANNERS=on` | `hide_notification_banners` |
 | `org.gnome.desktop.screensaver` | `lock-enabled`, `idle-activation-enabled` | `false` when `DISABLE_AUTO_LOCK=on` | `disable_auto_lock` |
 | `org.gnome.desktop.session` | `idle-delay` | `uint32 0` when auto-lock off; `IDL_MINUTES*60` otherwise | `disable_auto_lock` / `idle_timeout` |
 | `org.gnome.desktop.peripherals.mouse` / `.touchpad` | `accel-profile`, `speed` | `'flat'`, `0.0` | `mouse_accel` |
@@ -520,6 +522,7 @@ or none, and **Enter** installs the selection. Components:
 | `gnome_shell_reload` | Keyboard-free GNOME Shell reload on X11 | on |
 | `rtc` | Local-time RTC (dual-boot clock fix) | on |
 | `clock_calendar` | Clock and calendar display | on |
+| `hide_notification_banners` | Hide desktop notification banners (Do Not Disturb; skip with `HIDE_NOTIFICATION_BANNERS=off`) | on |
 | `disable_auto_lock` | Disable screen auto-lock (skip with `DISABLE_AUTO_LOCK=off`) | on |
 | `session_restart` | Restart and power off without returning to the login screen | on |
 | `passwordless_keyring` | Prompt-free login keyring (skip with `PASSWORDLESS_KEYRING=off`) | on |
