@@ -44,6 +44,39 @@ configure_clock_calendar() {
   user_gsettings_set_if_key_exists org.gnome.desktop.calendar show-weekdate true
 }
 
+# ── Notification banners configuration ───────────────────────────────────────
+
+# configure_hide_notification_banners — Hide GNOME desktop notification banners
+#   (Do Not Disturb). Runs as the default-on `hide_notification_banners`
+#   component and can be skipped explicitly with HIDE_NOTIFICATION_BANNERS=off
+#   (default on; any other value is rejected with status 2 and changes nothing).
+# Parameters: none.
+# Returns: 0 when applied or explicitly skipped, 2 on an invalid option value.
+configure_hide_notification_banners() {
+  printf 'parameters=none\n' >&2
+  local requested_state="${HIDE_NOTIFICATION_BANNERS:-on}"
+  case "$requested_state" in
+    on)
+      ;;
+    off)
+      msg "Keeping desktop notification banners enabled (HIDE_NOTIFICATION_BANNERS=off)"
+      log "info" "HIDE_NOTIFICATION_BANNERS requested state: off — leaving notification banner key untouched"
+      printf '0\n' >&2
+      return 0
+      ;;
+    *)
+      msg "Invalid HIDE_NOTIFICATION_BANNERS value '$requested_state' (expected on or off)"
+      log "error" "Invalid HIDE_NOTIFICATION_BANNERS value: $requested_state"
+      printf '2\n' >&2
+      return 2
+      ;;
+  esac
+  msg "Hiding desktop notification banners (Do Not Disturb)"
+  user_gsettings_set_if_key_exists org.gnome.desktop.notifications show-banners false || true
+  printf '0\n' >&2
+  return 0
+}
+
 # ── Screen lock configuration ────────────────────────────────────────────────
 
 # configure_disable_auto_lock — Disable screen auto-lock and idle activation.

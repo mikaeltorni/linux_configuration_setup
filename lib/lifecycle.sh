@@ -20,6 +20,18 @@ detect_rtc() {
   local v; v="$(timedatectl show -p LocalRTC --value 2>/dev/null)"; [ "$v" = "yes" ]
 }
 detect_clock_calendar()    { [ "$(cfg_get org.gnome.desktop.interface clock-show-weekday)" = "true" ]; }
+# Detect whether GNOME desktop notification banners are hidden.
+# Parameters: none.
+# Returns: 0 when org.gnome.desktop.notifications show-banners is false, 1 otherwise.
+detect_hide_notification_banners() {
+  printf 'parameters=none\n' >&2
+  local status=1
+  if [ "$(cfg_get org.gnome.desktop.notifications show-banners)" = "false" ]; then
+    status=0
+  fi
+  printf '%s\n' "$status" >&2
+  return "$status"
+}
 detect_disable_auto_lock() { [ "$(cfg_get org.gnome.desktop.screensaver lock-enabled)" = "false" ]; }
 detect_session_restart() {
   local dest
@@ -105,6 +117,16 @@ uninstall_clock_calendar() {
   msg "Resetting clock/calendar display"
   cfg_reset org.gnome.desktop.interface clock-show-weekday
   cfg_reset org.gnome.desktop.interface clock-show-date
+}
+# Reset GNOME desktop notification banners to the default setting.
+# Parameters: none.
+# Returns: 0.
+uninstall_hide_notification_banners() {
+  printf 'parameters=none\n' >&2
+  msg "Re-enabling desktop notification banners"
+  cfg_reset org.gnome.desktop.notifications show-banners
+  printf '0\n' >&2
+  return 0
 }
 uninstall_disable_auto_lock() {
   msg "Re-enabling screen auto-lock defaults"
