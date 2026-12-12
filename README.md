@@ -171,6 +171,58 @@ KITTY_IGNORE_APOSTROPHE=off bash install.sh --select kitty_ignore_apostrophe
 KITTY_IGNORE_APOSTROPHE=on bash install.sh --select kitty_ignore_apostrophe
 ```
 
+### GSettings keys written
+
+| Schema | Key | Value | Component |
+| --- | --- | --- | --- |
+| `org.gnome.desktop.interface` | `color-scheme` | `'dark'` (or `DESKTOP_COLOR_SCHEME`) | `dark_mode` |
+| `org.gnome.desktop.interface` | `gtk-theme`, `icon-theme` | `DESKTOP_GTK_THEME` / `DESKTOP_ICON_THEME` (`Yaru`) | `dark_mode` |
+| `org.gnome.desktop.interface` | `cursor-theme`, `cursor-size` | Purple Cross theme, 48 px | `cursor_theme` |
+| `org.gnome.desktop.interface` | `clock-show-weekday`, `clock-show-date` | `true` | `clock_calendar` |
+| `org.gnome.desktop.calendar` | `show-weekdate` | `true` | `clock_calendar` |
+| `org.gnome.desktop.screensaver` | `lock-enabled`, `idle-activation-enabled` | `false` when `DISABLE_AUTO_LOCK=on` | `disable_auto_lock` |
+| `org.gnome.desktop.session` | `idle-delay` | `uint32 0` when auto-lock off; `IDL_MINUTES*60` otherwise | `disable_auto_lock` / `idle_timeout` |
+| `org.gnome.desktop.peripherals.mouse` / `.touchpad` | `accel-profile`, `speed` | `'flat'`, `0.0` | `mouse_accel` |
+| `org.gnome.shell` | `favorite-apps` | baseline + selected `.desktop` ids | `favorites` |
+| `org.gnome.shell` | `enabled-extensions`, `disabled-extensions`, `disable-user-extensions` | bundled extension UUIDs; `false` unless `DISABLE_USER_EXTENSIONS=off` | several |
+| `org.gnome.shell.extensions.user-theme` | `name` | `Yaru` (or chosen theme) | `dark_mode` |
+| `org.gnome.mutter` | `experimental-features` | `[]` on X11, `['variable-refresh-rate']` on Wayland | `display_refresh` |
+| `org.gnome.mutter` | `dynamic-workspaces` | — | set `false` where applicable |
+| `org.gnome.Console` / `org.gnome.Ptyxis` / `org.gnome.Terminal.Legacy.Profile` | `theme` / `interface-style` / profile palette | dark themes (`bold-is-bright`, One Half Black palette) | `terminal_theme` |
+
+### System files and user units
+
+Root-owned writes (reported, not prompted, in user mode): `/etc/gdm3/custom.conf`
+(`WaylandEnable=false`, `XorgEnable=true`, backup `custom.conf.before-x11-session`),
+`/etc/systemd/logind.conf.d/` drop-in (`InhibitDelayMaxSec=0`, override
+`SESSION_RESTART_DROPIN_DEST`), journald limits via `configs/logging/journald.conf`,
+rsyslog rotation (original backed up to `/var/backups/log-retention/`), udev rule
+`61-hide-crosswind-xorg.rules`, Xorg drop-in `91-ignore-hotplug-joysticks.conf`.
+
+User units under `~/.config/systemd/user/`: `dash-to-panel-reapply.service`,
+`desktop-stall-capture.service`, `idlm-watcher.service`,
+`passwordless-keyring-activation.service`, `seagate-volumes-mount.service`
+(label prefix via `SEAGATE_LABEL_DIR`); helpers in
+`~/.local/libexec/linux-configuration-setup/` (`idl`, `idlm`, `idl-common.sh`,
+state `~/.config/linux-configuration-setup/idle-timeout.env` with
+`IDL_MINUTES`/`IDLM_MINUTES`, the latter defaulting to 1). Installed commands:
+`~/.local/bin/gnome-shell-reload`, `~/.local/bin/pin-window-to-active-monitor.sh`,
+`idl`, `idlm`, `gdm-x11`, and the Rust `lcs-tools` (`LCS_BIN` / `LCS_RUST_IMAGE`,
+default `rust:1.99.1-bookworm`).
+
+Bundled GNOME extensions: `active-monitor-placement@local` and
+`gnome-shell-reload@local`, deployed under
+`~/.local/share/gnome-shell/extensions/`. Kitty shell highlighting installs
+the pinned ble.sh nightly `ble-nightly-20261031+1529427.tar.xz` into
+`~/.local/share/kitty-blesh` (`KITTY_BLE_ARCHIVE` / `BLE_VERSION` overrides for
+testing).
+
+Named selections live in `installation_configs/` (`default.json`, `empty.json`,
+`--config NAME`); each component entry carries `on`, `favorite`, `startup`,
+`sticky`, `uninstall`, `workspace`, `config_value` flags. Desktop-stall capture
+tuning: `STALL_COOLDOWN_SEC` (60), `STALL_DFP_THRESHOLD`, `STALL_JOURNAL_CMD`,
+`STALL_STATE_DIR`.
+
 ## Keyboard-free GNOME Shell restart
 
 The default-on `gnome_shell_reload` component installs a GNOME Shell 46
