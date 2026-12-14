@@ -35,6 +35,11 @@ The Ubuntu 24.04.5 GNOME 46 X11 workstation VM applied and detected the profile'
 Installer run logs and Python helper diagnostics are written to the
 repository-local `.log/` directory.
 
+## Requirements
+
+- **Tested on:** Ubuntu 24.04.5 LTS (x86_64) with GNOME Shell 46 on X11 — the workstation VM used for verification.
+- An Ubuntu GNOME desktop session with Kitty and tmux; runs sudo-free in user mode and reports root-only steps at the end
+
 ## Repository dependencies
 
 This repository installs and runs **standalone** — it has no hard dependency on
