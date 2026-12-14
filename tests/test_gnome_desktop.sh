@@ -145,7 +145,14 @@ d2p_log_run_as_target() {
       printf '0\n' >&2
       return 0
       ;;
-    systemctl|gnome-extensions|sleep|sh|dconf)
+    gnome-extensions)
+      if [[ "$*" == "gnome-extensions list --active" ]]; then
+        printf "%s\n" "${D2P_ACTIVE_DOCK:-}"
+      fi
+      printf "0\n" >&2
+      return 0
+      ;;
+    systemctl|sleep|sh|dconf)
       printf '0\n' >&2
       return 0
       ;;
@@ -491,12 +498,15 @@ assert_file_contains "$D2P_UNIT" \
 D2P_ENABLED_EXTENSIONS="['ubuntu-dock@ubuntu.com']"
 D2P_DISABLED_EXTENSIONS="[]"
 D2P_SHELL_INFO="(@a{sv} {},)"
+D2P_ACTIVE_DOCK=ubuntu-dock@ubuntu.com
 configure_dash_to_panel >"$TARGET_HOME/d2p-await-activation.log" </dev/null
 assert_eq "['ubuntu-dock@ubuntu.com', '$D2P_EXT_ID']" "$D2P_ENABLED_EXTENSIONS" \
   "First install requests Dash to Panel while keeping the existing Dock enabled"
 assert_eq "[]" "$D2P_DISABLED_EXTENSIONS" \
   "First install keeps the Dock out of the disabled list while activation is pending"
 assert_file_exists "$D2P_UNIT" "First install schedules the next graphical-login handoff"
+assert_file_contains "$D2P_CONFIGURE_LOG" "gsettings set org.gnome.shell.extensions.dash-to-dock dock-position BOTTOM" "Pending panel moves the active Ubuntu Dock to the bottom"
+unset D2P_ACTIVE_DOCK
 
 # d2p_reapply_enabled_state must restore the three facts from the live failure
 # (kill switch true, Dash-to-Panel already listed, Ubuntu Dock still enabled).
