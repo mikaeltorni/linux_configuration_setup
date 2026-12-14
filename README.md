@@ -478,8 +478,8 @@ This repo is run **after** `linux_installations_setup` has cloned it. It require
   `bash install.sh --reconfigure dash_to_panel` to restore the bottom default
   and clear per-monitor position overrides. A failed download returns an error
   before the installer changes the active dock. On a first install, GNOME
-  Shell may need to load the new extension files. The installer keeps Ubuntu
-  Dock's settings until Dash to Panel is active or the next graphical login
+  Shell may need to load the new extension files. If the running Shell cannot activate it, the installer moves an active Ubuntu
+  Dock to the bottom and leaves it enabled until the next graphical login
   applies the handoff. After manually loading the extension on X11, reconfigure
   `dash_to_panel` to complete the handoff in the current session. A user systemd
   oneshot (`dash-to-panel-reapply.service`, pulled in by
