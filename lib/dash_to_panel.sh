@@ -178,7 +178,15 @@ d2p_reapply_enabled_state() {
   fi
 
   if [ "$mode" = live ] && ! d2p_activate_running_shell; then
-    msg "Dash to Panel is ready for the next graphical login. Leaving Ubuntu Dock's settings in place."
+    msg "Dash to Panel is installed but the current Shell has not activated it."
+    if run_as_target gnome-extensions list --active 2>/dev/null | grep -Fxq 'ubuntu-dock@ubuntu.com'; then
+      if ! run_as_target gsettings set org.gnome.shell.extensions.dash-to-dock dock-position BOTTOM; then
+        msg "Could not move the active Ubuntu Dock to the bottom."
+        printf '1\n' >&2
+        return 1
+      fi
+      msg "Ubuntu Dock is at the bottom until Dash to Panel takes over."
+    fi
     printf '0\n' >&2
     return 0
   fi
