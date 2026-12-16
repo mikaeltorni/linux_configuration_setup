@@ -1,0 +1,6 @@
+{
+  "uuid": "screenshot-always-new-area@local",
+  "name": "Screenshot Always New Area",
+  "description": "Always draw a new screenshot selection area instead of moving or resizing the previous selection.",
+  "shell-version": ["46"]
+}
