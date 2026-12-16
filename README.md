@@ -271,6 +271,23 @@ busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DB
 Run `bash install.sh --uninstall gnome_shell_reload` to remove the component.
 On Wayland, load changed extension code by logging out and back in.
 
+## Screenshot always draws a new area (`screenshot_always_new_area`)
+
+The default-on `screenshot_always_new_area` component installs the
+`screenshot-always-new-area@local` GNOME Shell 46 extension. When the GNOME
+Screenshot UI is open (for example via `Shift+Super+S`), dragging anywhere
+always starts a brand new selection rectangle instead of moving or resizing
+the previous selection box, and hides the corner resize handles.
+
+Install or update this component as the desktop user:
+
+```bash
+bash install.sh --select screenshot_always_new_area
+```
+
+Run `bash install.sh --uninstall screenshot_always_new_area` to remove the
+extension and restore GNOME Shell's default move/resize area selector behavior.
+
 ## Persistent X11 login (`x11_session`)
 
 The master installer and `bash install.sh --default` select this component by
@@ -525,6 +542,7 @@ or none, and **Enter** installs the selection. Components:
 | `log_retention` | Bound system journal and syslog growth | on |
 | `x11_session` | Use X11 for GDM logins (disable Wayland) | on |
 | `gnome_shell_reload` | Keyboard-free GNOME Shell reload on X11 | on |
+| `screenshot_always_new_area` | Always draw a new screenshot selection area instead of moving the previous box | on |
 | `rtc` | Local-time RTC (dual-boot clock fix) | on |
 | `clock_calendar` | Clock and calendar display | on |
 | `hide_notification_banners` | Hide desktop notification banners (Do Not Disturb; skip with `HIDE_NOTIFICATION_BANNERS=off`) | on |
