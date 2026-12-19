@@ -10,6 +10,12 @@
 #
 # Sourced after lib/helpers.sh, lib/gsettings_helpers.sh, lib/gnome_desktop.sh.
 # Depends on: msg, run_as_target, find_desktop_file_path
+#
+# The oversized configure_selected_app_autostart steps live in the focused
+# sibling module autostart_helpers.sh, sourced here via this file's directory.
+
+# shellcheck source=autostart_helpers.sh
+source "$(dirname "${BASH_SOURCE[0]}")/autostart_helpers.sh"
 
 # ── Autostart entry creation ─────────────────────────────────────────────────
 
@@ -151,8 +157,7 @@ configure_selected_app_autostart() {
   local state_file="$state_dir/selected-app-autostart.list"
   local pending_file="$state_file.pending"
   local autostart_dir="$TARGET_HOME/.config/autostart"
-  local basename group candidate desktop_src known=0 managed_group
-  local -a groups=() candidates=() managed_groups=() preserved=()
+  local -a preserved=()
   local -A managed_basenames=()
 
   if [ -z "$managed" ]; then
@@ -165,109 +170,15 @@ configure_selected_app_autostart() {
   run_as_target install -d -m 0755 "$autostart_dir" "$state_dir"
 
   # Index every launcher this run is authorized to touch, and clear each one
-  # up front. Removing recognized candidates first adopts launchers written by
-  # older per-app installers and guarantees clearing [S] removes the app even
-  # when it predates the managed state file.
-  IFS=';' read -r -a managed_groups <<<"$managed"
-  for managed_group in "${managed_groups[@]}"; do
-    IFS='|' read -r -a candidates <<<"$managed_group"
-    for candidate in "${candidates[@]}"; do
-      [[ "$candidate" == *.desktop && "$candidate" != */* ]] || continue
-      managed_basenames["$candidate"]=1
-      log "debug" "Removing managed startup candidate before reconciliation: $candidate"
-      run_as_target rm -f "$autostart_dir/$candidate"
-    done
-  done
-
-  # Carry over persisted entries that this run's metadata does not cover. A
-  # partial handoff (a single-component run, a repository subset, or a manual
-  # child-installer invocation) only describes part of the user's [s] choices,
-  # so anything outside MANAGED_STARTUP_APPS keeps both its launcher and its
-  # state row. Without this the narrow run would silently delete every startup
-  # app it happened not to know about.
-  if [ -f "$state_file" ]; then
-    while IFS= read -r basename; do
-      [[ "$basename" == *.desktop && "$basename" != */* ]] || continue
-      if [ -z "${managed_basenames[$basename]:-}" ]; then
-        log "info" "Preserving startup entry outside this run's managed metadata: $basename"
-        preserved+=("$basename")
-      fi
-    done <"$state_file"
-  fi
-
-  # Filenames written by older setup-chain components before the unified [s]
-  # selector existed. They are not metadata candidates, so each is tied to the
-  # candidate that superseded it and is only cleared when this run actually
-  # manages that application — otherwise a partial run would delete a legacy
-  # launcher it has no authority over. Rows are "alias:anchor|anchor…".
-  local legacy_row legacy_alias legacy_anchors legacy_anchor
-  for legacy_row in \
-    "gitkraken-autostart.desktop:gitkraken.desktop|gitkraken_gitkraken.desktop" \
-    "easyeffects.desktop:com.github.wwmm.easyeffects.desktop|org.gnome.EasyEffects.desktop"; do
-    legacy_alias="${legacy_row%%:*}"
-    legacy_anchors="${legacy_row#*:}"
-    IFS='|' read -r -a candidates <<<"$legacy_anchors"
-    for legacy_anchor in "${candidates[@]}"; do
-      [ -n "${managed_basenames[$legacy_anchor]:-}" ] || continue
-      log "debug" "Removing legacy startup alias $legacy_alias for $legacy_anchor"
-      run_as_target rm -f "$autostart_dir/$legacy_alias"
-      break
-    done
-  done
-  # Older EasyEffects setup enabled a user service in addition to its desktop
-  # entry. Disable that duplicate login path when this run manages EasyEffects;
-  # the selected desktop launcher is now the single source of startup behavior.
-  # Do not stop a running instance.
-  if [ -n "${managed_basenames[com.github.wwmm.easyeffects.desktop]:-}" ] \
-     || [ -n "${managed_basenames[org.gnome.EasyEffects.desktop]:-}" ]; then
-    run_as_target systemctl --user disable easyeffects.service >/dev/null 2>&1 || true
-  fi
-  run_as_target sh -c ': > "$1"' _ "$pending_file"
-  if [ "${#preserved[@]}" -gt 0 ]; then
-    printf '%s\n' "${preserved[@]}" | run_as_target tee -a "$pending_file" >/dev/null
-  fi
-
-  IFS=';' read -r -a groups <<<"$selected"
-  for group in "${groups[@]}"; do
-    [ -n "$group" ] || continue
-    known=0
-    for managed_group in "${managed_groups[@]}"; do
-      if [ "$group" = "$managed_group" ]; then known=1; break; fi
-    done
-    if [ "$known" -ne 1 ]; then
-      log "warn" "Skipping startup launcher group absent from managed metadata: $group"
-      continue
-    fi
-
-    desktop_src=""
-    IFS='|' read -r -a candidates <<<"$group"
-    for candidate in "${candidates[@]}"; do
-      [[ "$candidate" == *.desktop && "$candidate" != */* ]] || continue
-      if desktop_src="$(find_desktop_file_path "$candidate")"; then
-        break
-      fi
-      desktop_src=""
-    done
-    if [ -z "$desktop_src" ]; then
-      log "warn" "No installed desktop file found for startup launcher group: $group"
-      continue
-    fi
-
-    basename="$(basename "$desktop_src")"
-    log "info" "Installing selected startup entry: $basename"
-    run_as_target cp "$desktop_src" "$autostart_dir/$basename"
-    run_as_target bash -c '
-file="$1"
-if grep -q "^X-GNOME-Autostart-enabled=" "$file"; then
-  sed -i "s/^X-GNOME-Autostart-enabled=.*/X-GNOME-Autostart-enabled=true/" "$file"
-elif grep -q "^\\[Desktop Entry\\]$" "$file"; then
-  sed -i "/^\\[Desktop Entry\\]$/a X-GNOME-Autostart-enabled=true" "$file"
-else
-  printf "X-GNOME-Autostart-enabled=true\\n" >>"$file"
-fi
-' _ "$autostart_dir/$basename"
-    printf '%s\n' "$basename" | run_as_target tee -a "$pending_file" >/dev/null
-  done
+  # up front; then carry over persisted entries this run's metadata does not
+  # cover, drop legacy aliases for managed applications, and seed the pending
+  # state file. A partial handoff must not wipe startup apps it was never told
+  # about.
+  autostart_clear_managed_candidates "$managed" "$autostart_dir" managed_basenames
+  autostart_preserved_entries "$state_file" managed_basenames preserved
+  autostart_clear_legacy_aliases "$autostart_dir" managed_basenames
+  autostart_seed_pending_file "$pending_file" preserved
+  autostart_install_selected_groups "$selected" "$managed" "$autostart_dir" "$pending_file"
 
   run_as_target mv "$pending_file" "$state_file"
   log "info" "Selected application startup reconciliation complete"

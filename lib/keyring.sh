@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 # Configure GNOME Keyring for prompt-free automatic-login sessions.
+#
+# The oversized configure_passwordless_keyring steps live in the focused
+# sibling module keyring_helpers.sh, sourced here via this file's directory.
+
+# shellcheck source=keyring_helpers.sh
+source "$(dirname "${BASH_SOURCE[0]}")/keyring_helpers.sh"
 
 # _keyring_destroy_snapshot — securely delete an exported snapshot file.
 #   Uses shred -u when available (overwrites the bytes first) and falls back
@@ -103,19 +109,12 @@ _stage_passwordless_keyring() {
 configure_passwordless_keyring() {
   local helper
   local requested_state="${PASSWORDLESS_KEYRING:-on}"
-  case "$requested_state" in
-    on)
-      ;;
-    off)
-      msg "Keeping the login keyring password-protected (PASSWORDLESS_KEYRING=off)"
-      log "info" "PASSWORDLESS_KEYRING requested state: off — skipping the prompt-free keyring migration"
-      return 0
-      ;;
-    *)
-      msg "Invalid PASSWORDLESS_KEYRING value '$requested_state' (expected on or off)"
-      log "error" "Invalid PASSWORDLESS_KEYRING value: $requested_state"
-      return 2
-      ;;
+  local rc=0
+  _keyring_validate_request "$requested_state" || rc=$?
+  case "$rc" in
+    0) ;;
+    1) return 0 ;;
+    *) return 2 ;;
   esac
   local state_dir="$TARGET_HOME/.local/state/linux-configuration-setup"
   local marker="$state_dir/passwordless-keyring-v1"
@@ -124,43 +123,22 @@ configure_passwordless_keyring() {
   local migration_dir snapshot staging_home
 
   msg "Configuring prompt-free GNOME login keyring"
-  if ! need_cmd systemctl; then
-    log "error" "Required command is unavailable: systemctl"
-    return 1
-  fi
-  helper="$(bash "$SCRIPT_DIR/scripts/build_lcs_tools.sh" --bin keyring-snapshot --print)" || return 1
-  run_as_target install -D -m 0755 "$helper" "$TARGET_HOME/.local/bin/keyring-snapshot" || return
-  helper="$TARGET_HOME/.local/bin/keyring-snapshot"
-  _install_keyring_activation || return
+  _keyring_prepare_helper helper || return
 
-  if run_as_target test -f "$marker" &&
-     run_as_target test -f "$keyring_dir/login.keyring" &&
-     [[ "$(run_as_target bash -c 'cat "$1" 2>/dev/null' bash "$keyring_dir/default")" == "login" ]]; then
-    if run_as_target "$helper" check >/dev/null 2>&1; then
-      msg "Prompt-free login keyring is already configured"
-      return 0
-    fi
-    msg "Restarting GNOME Keyring daemon to apply prompt-free unlock"
-    run_as_target systemctl --user restart gnome-keyring-daemon.service || return
-    if run_as_target "$helper" check >/dev/null 2>&1; then
-      msg "Prompt-free login keyring is already configured"
-      return 0
-    fi
-    log "error" "Existing Login keyring is still locked after applying the passwordless service override"
-    return 1
-  fi
+  local active_status=0 active_code=0
+  _keyring_active_marker_check "$helper" "$marker" "$keyring_dir" active_status || active_code=$?
+  case "$active_code" in
+    0) ;;
+    1) return 0 ;;
+    *) return "$active_status" ;;
+  esac
 
   if run_as_target test -f "$pending_dir/ready"; then
     msg "Passwordless Login keyring is already staged for the next boot"
     return 0
   fi
 
-  for command in gnome-keyring-daemon dbus-run-session; do
-    if ! need_cmd "$command"; then
-      log "error" "Required command is unavailable: $command"
-      return 1
-    fi
-  done
+  _keyring_ensure_commands || return
   log "debug" "configure_passwordless_keyring: using native Secret Service migration"
 
   migration_dir="$(run_as_target mktemp -d "$RUNTIME_DIR/keyring-migration.XXXXXX")" || return
@@ -169,54 +147,17 @@ configure_passwordless_keyring() {
   snapshot="$migration_dir/items.json"
   staging_home="$migration_dir/staging-home"
 
-  if run_as_target "$helper" check >/dev/null 2>&1; then
-    # Preserve an already-unlocked encrypted collection before testing whether
-    # the existing Login keyring also accepts the empty automatic-login password.
-    if ! run_as_target "$helper" export "$snapshot"; then
-      log "error" "Could not snapshot the unlocked Login keyring"
-      _keyring_destroy_snapshot "$snapshot"
-      run_as_target rm -rf "$migration_dir"
-      return 1
-    fi
-    # The exported snapshot contains secret values: force mode 0600.
-    if ! run_as_target chmod 0600 "$snapshot"; then
-      log "error" "Could not restrict $snapshot to mode 0600"
-      _keyring_destroy_snapshot "$snapshot"
-      run_as_target rm -rf "$migration_dir"
-      return 1
-    fi
-  fi
+  _keyring_export_unlocked_snapshot "$helper" "$snapshot" "$migration_dir" || return
 
-  msg "Applying the prompt-free keyring unlock path"
-  if ! run_as_target systemctl --user restart gnome-keyring-daemon.service; then
-    log "error" "Could not restart GNOME Keyring with the prompt-free unlock override"
-    _keyring_destroy_snapshot "$snapshot"
-    run_as_target rm -rf "$migration_dir"
-    return 1
-  fi
-  if run_as_target "$helper" check >/dev/null 2>&1; then
-    run_as_target install -D -m 0600 /dev/null "$marker"
-    _keyring_destroy_snapshot "$snapshot"
-    run_as_target rm -rf "$migration_dir"
-    msg "Prompt-free login keyring is already configured"
-    return 0
-  fi
+  local unlock_code=0
+  _keyring_apply_unlock_path "$helper" "$snapshot" "$migration_dir" "$marker" || unlock_code=$?
+  case "$unlock_code" in
+    0) ;;
+    3) return 0 ;;
+    *) return "$unlock_code" ;;
+  esac
 
-  if ! run_as_target test -f "$snapshot"; then
-    log "error" "Login keyring is password-protected; unlock it once and rerun the passwordless_keyring component"
-    _keyring_destroy_snapshot "$snapshot"
-    run_as_target rm -rf "$migration_dir"
-    return 1
-  fi
-
-  if ! _build_passwordless_keyring "$snapshot" "$staging_home" "$helper" ||
-     ! _stage_passwordless_keyring "$staging_home" "$pending_dir" ||
-     ! _install_keyring_activation; then
-    log "error" "Could not stage the passwordless Login keyring"
-    _keyring_destroy_snapshot "$snapshot"
-    run_as_target rm -rf "$pending_dir" "$migration_dir"
-    return 1
-  fi
+  _keyring_stage_replacement "$helper" "$snapshot" "$staging_home" "$pending_dir" "$migration_dir" || return
 
   # _build_passwordless_keyring already shredded the snapshot immediately
   # after import; destroy again defensively in case any copy remains.
