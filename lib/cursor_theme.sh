@@ -6,6 +6,13 @@
 #   - link_purple_cross_cursor_aliases(): Link all cursor roles to Purple Cross.
 #   - write_purple_cross_cursor_index(): Write cursor theme inheritance metadata.
 #   - configure_purple_cross_default_cursor(): Install the Purple Cross theme.
+#
+# The oversized configure_purple_cross_default_cursor steps live in the
+# focused sibling module cursor_theme_helpers.sh, sourced here via this file's
+# own directory.
+
+# shellcheck source=cursor_theme_helpers.sh
+source "$(dirname "${BASH_SOURCE[0]}")/cursor_theme_helpers.sh"
 
 PURPLE_CROSS_CURSOR_THEME_NAME="PurpleCrossDefault"
 PURPLE_CROSS_CURSOR_SIZE=48
@@ -251,81 +258,12 @@ configure_purple_cross_default_cursor() {
   # The cursor source is user-customizable: CURSOR_SOURCE_FILE (or an interactive
   # entry) may point at the user's own .cur/.png cursor image; the default is the
   # bundled Purple Cross asset. A leading ~ is expanded for typed paths.
-  local default_asset="$CONFIG_DIR/cursors/purple_cross.cur"
   local asset_path
-  asset_path="$(resolve_user_value CURSOR_SOURCE_FILE \
-    "  Cursor source image (.cur/.png): " "$default_asset")"
-  case "$asset_path" in
-    "~/"*) asset_path="$TARGET_HOME/${asset_path#~/}" ;;
-    "~")   asset_path="$TARGET_HOME" ;;
-  esac
-  if [ ! -f "$asset_path" ]; then
-    log "warn" "Cursor source '$asset_path' not found; falling back to bundled Purple Cross asset"
-    asset_path="$default_asset"
-  fi
-  if [ ! -f "$asset_path" ]; then
-    log "warn" "Purple Cross cursor asset not found at $asset_path — skipping cursor setup"
-    return 0
-  fi
+  cursor_theme_resolve_asset asset_path || return 0
+
+  cursor_theme_ensure_tools || return 0
 
   local theme_name="$PURPLE_CROSS_CURSOR_THEME_NAME"
-  local theme_dir="$TARGET_HOME/.local/share/icons/$theme_name"
-  local cursors_dir="$theme_dir/cursors"
-  local default_theme_dir="$TARGET_HOME/.local/share/icons/default"
-  local legacy_default_theme_dir="$TARGET_HOME/.icons/default"
-  local legacy_theme_dir="$TARGET_HOME/.icons/$theme_name"
-  local legacy_theme_target="../.local/share/icons/$theme_name"
-  local build_dir="$TARGET_HOME/.cache/isc/purple-cross-cursor-build"
-  if ! need_cmd xcursorgen; then apt_install x11-apps; fi
-  if ! declare -F lcs_bin >/dev/null 2>&1; then
-    # shellcheck source=lcs_bin.sh
-    source "$SCRIPT_DIR/lib/lcs_bin.sh"
-  fi
-  if ! ensure_lcs_bin; then
-    log "warn" "lcs-tools is required to build the Purple Cross cursor — skipping cursor setup"
-    return 0
-  fi
-
-  run_as_target mkdir -p "$TARGET_HOME/.cache/isc"
-  rm -rf "$build_dir" 2>/dev/null || true
-  run_as_target mkdir -p "$build_dir"
-
-  local png_path="$build_dir/purple-cross.png"
-  local hotspot
-  log "debug" "configure_purple_cross_default_cursor: using lcs-tools extract-cursor"
-  if ! hotspot="$(run_as_target "$LCS_BIN" extract-cursor \
-    "$asset_path" "$png_path" "$PURPLE_CROSS_CURSOR_SIZE")"; then
-    log "warn" "failed to extract Purple Cross cursor asset — skipping cursor setup"
-    return 0
-  fi
-  run_as_target mkdir -p "$cursors_dir" "$default_theme_dir" "$legacy_default_theme_dir"
-
-  local hotspot_x hotspot_y
-  read -r hotspot_x hotspot_y <<<"$hotspot"
-  run_as_target tee "$build_dir/cursor.conf" >/dev/null <<EOF
-$PURPLE_CROSS_CURSOR_SIZE $hotspot_x $hotspot_y $png_path
-EOF
-
-  if ! run_as_target xcursorgen "$build_dir/cursor.conf" "$cursors_dir/left_ptr"; then
-    log "warn" "xcursorgen failed to build Purple Cross cursor — skipping cursor setup"; return 0
-  fi
-
-  link_purple_cross_cursor_aliases "$cursors_dir"
-  write_purple_cross_cursor_index "$theme_dir/index.theme" "$theme_name" "Yaru"
-  write_purple_cross_cursor_index "$default_theme_dir/index.theme" "Default" "$theme_name"
-  write_purple_cross_cursor_index "$legacy_default_theme_dir/index.theme" "Default" "$theme_name"
-
-  log "debug" "configure_purple_cross_default_cursor: linking $legacy_theme_dir to $legacy_theme_target for Xcursor clients"
-  rm -rf "$legacy_theme_dir" 2>/dev/null || true
-  if ! run_as_target ln -s "$legacy_theme_target" "$legacy_theme_dir"; then
-    log "warn" "failed to expose Purple Cross cursor theme at $legacy_theme_dir"
-  fi
-
-  chown -R "$TARGET_USER:$TARGET_USER" "$build_dir" "$theme_dir" "$default_theme_dir" 2>/dev/null || true
-  chown -R "$TARGET_USER:$TARGET_USER" "$legacy_default_theme_dir" 2>/dev/null || true
-  chown -h "$TARGET_USER:$TARGET_USER" "$legacy_theme_dir" 2>/dev/null || true
-  user_gsettings set org.gnome.desktop.interface cursor-theme "'$theme_name'" || true
-  user_gsettings set org.gnome.desktop.interface cursor-size "$PURPLE_CROSS_CURSOR_SIZE" || true
-  run_as_target rm -rf "$build_dir" 2>/dev/null || true
-  msg "Purple Cross cursor theme configured"
+  cursor_theme_build_cursor "$asset_path" "$theme_name" || return 0
+  cursor_theme_finalize_theme "$theme_name"
 }

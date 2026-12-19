@@ -9,6 +9,12 @@
 #   - configure_display_refresh(): Configure display refresh rate settings.
 #   - configure_uv_autostart(): Install the pinned, sha256-verified UV release (no GUI autostart).
 #   - configure_app_rules_extension(): Retired compatibility entrypoint; owner is linux_workspaces_setup.
+#
+# The oversized configure_favorites steps live in the focused sibling module
+# gnome_desktop_helpers.sh, sourced here via this file's own directory.
+
+# shellcheck source=gnome_desktop_helpers.sh
+source "$(dirname "${BASH_SOURCE[0]}")/gnome_desktop_helpers.sh"
 
 FAVORITES_STATE_FILE="$TARGET_HOME/.local/state/linux-configuration-setup-favorites"
 
@@ -100,81 +106,28 @@ configure_favorites() {
   printf 'parameters=none\n'
   local selected_program_favorites="${SELECTED_FAVORITE_APPS:-}"
   local managed_program_favorites="${MANAGED_FAVORITE_APPS:-}"
-  local managed_reconcile_ids="$managed_program_favorites"
   local favorites_manual_override=0
   [[ -n "${FAVORITES_APPS:-}" ]] && favorites_manual_override=1
-  if [ -z "$managed_reconcile_ids" ]; then
-    managed_reconcile_ids="$(favorite_app_managed_desktop_ids)"
-    [ -n "$managed_reconcile_ids" ] && \
-      log "info" "Derived managed dock favourites from installations_setup metadata"
-  fi
-  # Treat the removed baseline favorite as managed so upgrades unpin its stale
-  # entry while preserving unrelated user favorites.
-  managed_reconcile_ids="${managed_reconcile_ids:+$managed_reconcile_ids,}org.gnome.SystemMonitor.desktop"
-
-  # add_favorite — Append the first installed candidate to the FAVORITES list.
-  # Parameters: $@ - candidate desktop IDs. Returns: zero.
-  add_favorite() {
-    printf 'candidates=%s\n' "$*" >&2
-    local entry
-    entry="$(first_existing_desktop "$@")"
-    [ -n "${entry:-}" ] && FAVORITES+=("$entry")
-    printf '0\n' >&2
-    return 0  # never fail the caller under set -e when an app is absent
-  }
+  # The removed baseline favorite is always treated as managed so upgrades
+  # unpin its stale entry while preserving unrelated user favorites.
+  local managed_reconcile_ids
+  managed_reconcile_ids="$(favorite_managed_reconcile_ids "$managed_program_favorites")"
 
   msg "Setting favorites on the taskbar"
   local FAVORITES=()
-  add_favorite cursor.desktop
-  add_favorite org.gnome.Nautilus.desktop
-  add_favorite org.gnome.Settings.desktop gnome-control-center.desktop
-  add_favorite org.gnome.Notes.desktop org.gnome.TextEditor.desktop
-  add_favorite update-manager.desktop
-  if [ -n "$managed_program_favorites" ]; then
-    # Master handoff owns program favourites. Baseline utilities stay above;
-    # selected rows may be empty when every [f] marker is cleared.
-    local selected_entry
-    local -a _selected_program_favorites=()
-    if [ -n "$selected_program_favorites" ]; then
-      IFS=', ' read -r -a _selected_program_favorites <<<"$selected_program_favorites"
-      for selected_entry in "${_selected_program_favorites[@]}"; do
-        [ -n "$selected_entry" ] && add_favorite "$selected_entry"
-      done
-    fi
-  elif [ -n "$selected_program_favorites" ]; then
-    # Legacy master handoff without managed metadata: keep baseline utilities and
-    # add only the selected program .desktop ids.
-    local selected_entry
-    local -a _selected_program_favorites=()
-    IFS=', ' read -r -a _selected_program_favorites <<<"$selected_program_favorites"
-    for selected_entry in "${_selected_program_favorites[@]}"; do
-      [ -n "$selected_entry" ] && add_favorite "$selected_entry"
-    done
-  else
-    # No master handoff (standalone run): rebuild the same default app dock the
-    # master installer would forward by consuming linux_installations_setup's
-    # favourite-component contract, keeping that repo the single source of truth.
-    # Each candidate group lists .desktop alternatives; add_favorite pins the
-    # first installed one.
-    local candidate_group
-    local -a _candidates
-    while IFS= read -r candidate_group; do
-      [ -n "$candidate_group" ] || continue
-      _candidates=()
-      IFS=', ' read -r -a _candidates <<<"$candidate_group"
-      [ "${#_candidates[@]}" -gt 0 ] && add_favorite "${_candidates[@]}"
-    done < <(favorite_app_candidate_groups default)
-  fi
+  gnome_desktop_add_favorite FAVORITES cursor.desktop
+  gnome_desktop_add_favorite FAVORITES org.gnome.Nautilus.desktop
+  gnome_desktop_add_favorite FAVORITES org.gnome.Settings.desktop gnome-control-center.desktop
+  gnome_desktop_add_favorite FAVORITES org.gnome.Notes.desktop org.gnome.TextEditor.desktop
+  gnome_desktop_add_favorite FAVORITES update-manager.desktop
+  gnome_desktop_collect_selected_favorites "$selected_program_favorites" "$managed_program_favorites" FAVORITES
 
   # Allow the user to fully customize the dock favorites. The default offered is
   # the installed-app list computed above (comma-joined); FAVORITES_APPS or an
   # interactive entry overrides it with a verbatim, comma/space-separated list of
   # .desktop ids.
-  local default_csv="" entry
-  for entry in "${FAVORITES[@]}"; do
-    [ -n "$entry" ] || continue
-    default_csv="${default_csv:+$default_csv,}$entry"
-  done
+  local default_csv
+  default_csv="$(favorites_default_csv FAVORITES)"
 
   local resolved
   resolved="$(resolve_user_value FAVORITES_APPS \
@@ -186,52 +139,11 @@ configure_favorites() {
   local -a required_favorites=("${FAVORITES[@]}")
 
   if [ "$favorites_manual_override" = "0" ] && [ -n "$managed_reconcile_ids" ]; then
-    local current_raw managed_entry preserved_entry merged_entry
-    local -a current_favorites=() managed_ids=() preserved=() merged=()
-    local -A managed_set=() merged_set=()
-
-    current_raw="$(user_gsettings get org.gnome.shell favorite-apps 2>/dev/null || true)"
-    if [[ "$current_raw" == \[* ]]; then
-      mapfile -t current_favorites < <(parse_gsettings_string_array "$current_raw")
-    fi
-    IFS=', ' read -r -a managed_ids <<<"$managed_reconcile_ids"
-    for managed_entry in "${managed_ids[@]}"; do
-      [ -n "$managed_entry" ] && managed_set[$managed_entry]=1
-    done
-    for preserved_entry in "${current_favorites[@]}"; do
-      [ -n "$preserved_entry" ] || continue
-      [[ -n "${managed_set[$preserved_entry]:-}" ]] && continue
-      preserved+=("$preserved_entry")
-    done
-    for merged_entry in "${FAVORITES[@]}" "${preserved[@]}"; do
-      [ -n "$merged_entry" ] || continue
-      [[ -n "${merged_set[$merged_entry]:-}" ]] && continue
-      merged_set[$merged_entry]=1
-      merged+=("$merged_entry")
-    done
-    FAVORITES=("${merged[@]}")
-    log "info" "Reconciled dock favorites: preserved ${#preserved[@]} unmanaged entries"
+    reconcile_managed_favorites FAVORITES "$managed_reconcile_ids"
   fi
 
   local result=0
-  if [ "${#FAVORITES[@]}" -gt 0 ]; then
-    local pending
-    if run_as_target mkdir -p "${FAVORITES_STATE_FILE%/*}" &&
-       pending="$(run_as_target mktemp "$FAVORITES_STATE_FILE.XXXXXXXX")"; then
-      if printf '%s\n' "${required_favorites[@]}" | run_as_target tee "$pending" >/dev/null &&
-         user_gsettings set org.gnome.shell favorite-apps "$(join_as_gsettings_array "${FAVORITES[@]}")" &&
-         run_as_target mv -f -- "$pending" "$FAVORITES_STATE_FILE"; then
-        result=0
-      else
-        result=$?
-        run_as_target rm -f -- "$pending"
-      fi
-    else
-      result=$?
-    fi
-  else
-    msg "No favorites were found to set (no matching desktop files)"
-  fi
+  apply_favorites_list FAVORITES required_favorites result
   printf '%s\n' "$result"
   return "$result"
 }

@@ -23,15 +23,15 @@ rg -q 'gnome-keyring-daemon --login' "$ROOT_DIR/lib/keyring.sh"
 rg -q 'install -m 0644 "\$logging_lib"' "$ROOT_DIR/lib/keyring.sh"
 rg -q 'source "\$script_dir/logging.sh"' "$ACTIVATOR"
 rg -q 'dbus-run-session' "$ROOT_DIR/lib/keyring.sh"
-rg -q 'build_lcs_tools.sh.*--bin keyring-snapshot' "$ROOT_DIR/lib/keyring.sh"
+rg -q 'build_lcs_tools.sh.*--bin keyring-snapshot' "$ROOT_DIR/lib/keyring.sh" "$ROOT_DIR/lib/keyring_helpers.sh"
 # The container fallback builder image is pinned to an explicit Rust version.
 rg -q 'RUST_IMAGE="\$\{LCS_RUST_IMAGE:-rust:1\.99\.1-bookworm\}"' "$ROOT_DIR/scripts/build_lcs_tools.sh"
 if rg -q 'rust:1-bookworm' "$ROOT_DIR/scripts/build_lcs_tools.sh"; then
   echo "build_lcs_tools.sh still references the floating rust:1-bookworm image" >&2
   exit 1
 fi
-rg -q '"\$helper" export' "$ROOT_DIR/lib/keyring.sh"
-rg -q 'systemctl --user restart gnome-keyring-daemon.service' "$ROOT_DIR/lib/keyring.sh"
+rg -q '"\$helper" export' "$ROOT_DIR/lib/keyring.sh" "$ROOT_DIR/lib/keyring_helpers.sh"
+rg -q 'systemctl --user restart gnome-keyring-daemon.service' "$ROOT_DIR/lib/keyring.sh" "$ROOT_DIR/lib/keyring_helpers.sh"
 rg -q 'passwordless-keyring-pending' "$ROOT_DIR/lib/keyring.sh"
 rg -q 'gnome-keyring-daemon.service.d/passwordless-login-unlock.conf' "$ROOT_DIR/lib/keyring.sh"
 rg -q 'Before=gnome-keyring-daemon.socket gnome-keyring-daemon.service' "$UNIT"
@@ -44,7 +44,7 @@ rg -q '^StandardInputData=Cg==$' "$UNLOCK_DROPIN"
 # the export/import paths never print secret values.
 rg -q 'mktemp -d' "$ROOT_DIR/lib/keyring.sh"
 rg -q 'chmod 0700 "\$migration_dir"' "$ROOT_DIR/lib/keyring.sh"
-rg -q 'chmod 0600 "\$snapshot"' "$ROOT_DIR/lib/keyring.sh"
+rg -q 'chmod 0600 "\$snapshot"' "$ROOT_DIR/lib/keyring.sh" "$ROOT_DIR/lib/keyring_helpers.sh"
 rg -q 'shred -u' "$ROOT_DIR/lib/keyring.sh"
 rg -q '_keyring_destroy_snapshot' "$ROOT_DIR/lib/keyring.sh"
 rg -q 'shred' "$ROOT_DIR/scripts/keyring_snapshot.py"
