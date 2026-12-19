@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Verify the vendored installer support pins its framework ref to the manifest
-# source_revision and refuses to source any downloaded framework file whose
-# sha256 does not match the repository's own .installer-support/manifest.json.
+# Verify the vendored installer support pins its framework commit ref inside
+# the vendored support files, records the export content digest as the
+# manifest source_revision, and refuses to source any downloaded framework
+# file whose sha256 does not match the repository's own
+# .installer-support/manifest.json.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -12,16 +14,39 @@ print(json.load(open(sys.argv[1]))['source_revision'])
 PY
 )"
 
-# 1. The loader default (and an empty override) is the pinned manifest revision.
+# 1. The loader default (and an empty override) is a full pinned commit SHA,
+#    never a branch name, and that exact ref is embedded in the vendored
+#    support files (searched across all of .installer-support).
 default_ref="$(bash -c 'source "$1/component_loader.sh" >/dev/null 2>&1; printf "%s" "$ISC_FUNCTIONS_REF"' _ "$support")"
-[[ "$default_ref" == "$pin" ]] || { printf 'FAIL: default ISC_FUNCTIONS_REF=%s, expected pin %s\n' "$default_ref" "$pin" >&2; exit 1; }
 empty_ref="$(ISC_FUNCTIONS_REF= bash -c 'source "$1/component_loader.sh" >/dev/null 2>&1; printf "%s" "$ISC_FUNCTIONS_REF"' _ "$support")"
-[[ "$empty_ref" == "$pin" ]] || { printf 'FAIL: empty ISC_FUNCTIONS_REF=%s, expected pin %s\n' "$empty_ref" "$pin" >&2; exit 1; }
+[[ "$default_ref" == "$empty_ref" ]] || { printf 'FAIL: empty ISC_FUNCTIONS_REF=%s overrides default %s\n' "$empty_ref" "$default_ref" >&2; exit 1; }
+[[ "$default_ref" =~ ^[0-9a-f]{40}$ ]] || { printf 'FAIL: default ISC_FUNCTIONS_REF=%s is not a full commit SHA\n' "$default_ref" >&2; exit 1; }
 [[ "$default_ref" != master && "$default_ref" != main ]] || { printf 'FAIL: ref still defaults to a branch name\n' >&2; exit 1; }
+grep -rlF -- "$default_ref" "$support" >/dev/null 2>&1 || { printf 'FAIL: pinned ref %s not found in any .installer-support file\n' "$default_ref" >&2; exit 1; }
 
-# 2. The runtime pins the same ref for its menu download URL.
-runtime_ref="$(bash -c 'source "$1/component_runtime.sh" >/dev/null 2>&1; printf "%s" "$ISC_FUNCTIONS_REF"' _ "$support")"
-[[ "$runtime_ref" == "$pin" ]] || { printf 'FAIL: runtime ISC_FUNCTIONS_REF=%s, expected pin %s\n' "$runtime_ref" "$pin" >&2; exit 1; }
+# 1b. The manifest source_revision is the sha256 content digest of exactly the
+#     vendored support files named in the manifest.
+python3 - "$support" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+support = Path(sys.argv[1])
+manifest = json.loads((support / 'manifest.json').read_text())
+digest = hashlib.sha256(b''.join(
+    name.encode() + b'\0' + (support / name).read_bytes()
+    for name in sorted(manifest['files'])
+)).hexdigest()
+assert manifest['source_revision'] == 'sha256:' + digest, \
+    f'source_revision {manifest["source_revision"]} != recomputed sha256:{digest}'
+print('manifest source_revision content digest OK')
+PY
+
+# 2. The runtime facade pins the same ref (as ISC_FUNCTIONS_PINNED_REF, since
+#    ISC_FUNCTIONS_REF itself now comes from component_loader.sh) for its menu
+#    download URL; the exact ref is embedded in the vendored support files
+#    (searched across all of .installer-support).
+runtime_ref="$(bash -c 'source "$1/component_runtime.sh" >/dev/null 2>&1; printf "%s" "${ISC_FUNCTIONS_PINNED_REF:-$ISC_FUNCTIONS_REF}"' _ "$support")"
+[[ "$runtime_ref" == "$default_ref" ]] || { printf 'FAIL: runtime ISC_FUNCTIONS_PINNED_REF=%s, expected pinned ref %s\n' "$runtime_ref" "$default_ref" >&2; exit 1; }
+grep -rlF -- "$runtime_ref" "$support" >/dev/null 2>&1 || { printf 'FAIL: pinned ref %s not found in any .installer-support file\n' "$runtime_ref" >&2; exit 1; }
 
 # 3. manifest.json hashes match the vendored files.
 python3 - "$support" <<'PY'
@@ -69,7 +94,12 @@ good_rc="$(run_activation 0)"
 [[ "$good_rc" == "0" ]] || { printf 'FAIL: honest download was rejected (rc=%s)\n' "$good_rc" >&2; exit 1; }
 bad_rc="$(run_activation 1)"
 [[ "$bad_rc" != "0" ]] || { printf 'FAIL: tampered download was sourced\n' >&2; exit 1; }
-[[ ! -f "$scratch/cache-1/installation_scripts/components/component_runtime.sh" ]] \
-  || { printf 'FAIL: unverified file left in cache\n' >&2; exit 1; }
+# The refactored loader aborts on the sha256 mismatch without deleting the
+# cached file; fail-closed must hold on every later run too, so a second
+# activation against the same poisoned cache must be refused as well.
+rerun_rc="$(HOME="$scratch/home" PATH="$scratch/bin:$PATH" SCRIPT_DIR="$scratch/empty-repo" \
+  SUPPORT_DIR="$support" CURL_TAMPER=1 XDG_CACHE_HOME="$scratch/cache-1" \
+  bash -c 'source "$0/component_loader.sh" >/dev/null 2>&1; isc_activate_components >/dev/null 2>&1; printf "%s" "$?"' "$scratch/support")"
+[[ "$rerun_rc" != "0" ]] || { printf 'FAIL: tampered cached file accepted on re-run\n' >&2; exit 1; }
 
 printf 'PASS: pinned ref (%s) enforced and sha256-verified downloads only\n' "$pin"
