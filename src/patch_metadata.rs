@@ -58,40 +58,63 @@ fn write_json(path: &Path, data: &Value) -> Result<(), String> {
     fs::write(path, text).map_err(|e| e.to_string())
 }
 
-/// CLI: `patch-metadata <metadata.json> <shell-version> [pin-version]`.
+/// Parsed CLI operands for the `patch-metadata` command.
+struct PatchMetadataArgs<'a> {
+    path: &'a Path,
+    shell_version: &'a str,
+    pin: Option<i64>,
+}
+
+/// Validate the argv shape and convert the operands (selector, path, versions).
+///
+/// # Arguments
+/// - `args`: Full CLI argv including the `patch-metadata` selector.
 ///
 /// # Returns
-/// `0` on success. `1` on usage, missing file, or invalid JSON.
-pub fn run(args: &[String]) -> i32 {
+/// The parsed operands, or `Err(1)` after printing usage on a bad shape.
+fn parse_args(args: &[String]) -> Result<PatchMetadataArgs<'_>, i32> {
     if args.len() < 3 || args.len() > 4 || args[0] != "patch-metadata" {
         logging::error(
             "Usage: lcs-tools patch-metadata <metadata.json> <shell-version> [pin-version]",
         );
         eprintln!("Usage: lcs-tools patch-metadata <metadata.json> <shell-version> [pin-version]");
-        return 1;
+        return Err(1);
     }
-    let path = Path::new(&args[1]);
-    let shell_version = &args[2];
     let pin = args.get(3).and_then(|s| s.parse::<i64>().ok());
+    Ok(PatchMetadataArgs {
+        path: Path::new(&args[1]),
+        shell_version: &args[2],
+        pin,
+    })
+}
+
+/// Read and parse the metadata file, rejecting missing files and non-object roots.
+///
+/// # Arguments
+/// - `path`: Path to the extension `metadata.json`.
+///
+/// # Returns
+/// The parsed JSON object, or `Err(1)` after logging the specific failure.
+fn load_metadata(path: &Path) -> Result<Value, i32> {
     if !path.is_file() {
         logging::error(format!("Metadata file not found: {}", path.display()));
         eprintln!("Error: Metadata file not found: {}", path.display());
-        return 1;
+        return Err(1);
     }
     let raw = match fs::read_to_string(path) {
         Ok(s) => s,
         Err(err) => {
             logging::error(format!("Could not read {}: {err}", path.display()));
             eprintln!("Error: {err}");
-            return 1;
+            return Err(1);
         }
     };
-    let mut data: Value = match serde_json::from_str(&raw) {
+    let data: Value = match serde_json::from_str(&raw) {
         Ok(v) => v,
         Err(err) => {
             logging::error(format!("Invalid JSON in {}: {err}", path.display()));
             eprintln!("Error: Invalid JSON in {}: {err}", path.display());
-            return 1;
+            return Err(1);
         }
     };
     if !data.is_object() {
@@ -103,50 +126,109 @@ pub fn run(args: &[String]) -> i32 {
             "Error: Invalid JSON in {}: root is not an object",
             path.display()
         );
-        return 1;
+        return Err(1);
     }
+    Ok(data)
+}
 
-    let mut dirty = false;
-    if patch_shell_version(&mut data, shell_version) {
-        dirty = true;
+/// Ensure `shell-version` contains `shell_version` and report the outcome.
+///
+/// # Arguments
+/// - `data`: Parsed metadata object (mutated in place).
+/// - `shell_version`: Version string to ensure (e.g. `"46"`).
+/// - `path`: Metadata path used in log and stdout messages.
+///
+/// # Returns
+/// `true` when the object changed.
+fn apply_shell_version(data: &mut Value, shell_version: &str, path: &Path) -> bool {
+    if patch_shell_version(data, shell_version) {
         logging::info(format!(
             "Patched shell-version in {} to include {shell_version}",
             path.display()
         ));
         println!("Patched shell-version in metadata.json to include {shell_version}");
+        true
     } else {
         logging::info(format!(
             "Shell version {shell_version} already present in {}",
             path.display()
         ));
         println!("Shell version '{shell_version}' already present — no changes made.");
+        false
     }
+}
 
-    if let Some(min_version) = pin {
-        if pin_version(&mut data, min_version) {
+/// Raise the `version` field to at least `min_version` and report the outcome.
+///
+/// # Arguments
+/// - `data`: Parsed metadata object (mutated in place).
+/// - `min_version`: Minimum version to pin (e.g. `9999`).
+/// - `path`: Metadata path used in log and stdout messages.
+///
+/// # Returns
+/// `true` when the object changed.
+fn apply_version_pin(data: &mut Value, min_version: i64, path: &Path) -> bool {
+    if pin_version(data, min_version) {
+        logging::info(format!(
+            "Pinned {} version to {min_version}",
+            path.display()
+        ));
+        println!("Pinned metadata.json version to {min_version}");
+        true
+    } else {
+        logging::info(format!(
+            "Version already pinned at or above {min_version} in {}",
+            path.display()
+        ));
+        println!("Version already pinned at or above {min_version} — no changes made.");
+        false
+    }
+}
+
+/// Persist the patched metadata when any patch changed it.
+///
+/// # Arguments
+/// - `path`: Metadata path to write.
+/// - `data`: Patched metadata object.
+/// - `dirty`: Whether any patch mutated the object.
+///
+/// # Returns
+/// `Ok(())` when nothing needed writing or the write succeeded; `Err(1)` on write failure.
+fn save_metadata(path: &Path, data: &Value, dirty: bool) -> Result<(), i32> {
+    if !dirty {
+        return Ok(());
+    }
+    if let Err(err) = write_json(path, data) {
+        logging::error(format!("Could not write {}: {err}", path.display()));
+        eprintln!("Error: {err}");
+        return Err(1);
+    }
+    Ok(())
+}
+
+/// CLI: `patch-metadata <metadata.json> <shell-version> [pin-version]`.
+///
+/// # Returns
+/// `0` on success. `1` on usage, missing file, or invalid JSON.
+pub fn run(args: &[String]) -> i32 {
+    let parsed = match parse_args(args) {
+        Ok(p) => p,
+        Err(code) => return code,
+    };
+    let mut data = match load_metadata(parsed.path) {
+        Ok(d) => d,
+        Err(code) => return code,
+    };
+    let mut dirty = apply_shell_version(&mut data, parsed.shell_version, parsed.path);
+    if let Some(min_version) = parsed.pin {
+        if apply_version_pin(&mut data, min_version, parsed.path) {
             dirty = true;
-            logging::info(format!(
-                "Pinned {} version to {min_version}",
-                path.display()
-            ));
-            println!("Pinned metadata.json version to {min_version}");
-        } else {
-            logging::info(format!(
-                "Version already pinned at or above {min_version} in {}",
-                path.display()
-            ));
-            println!("Version already pinned at or above {min_version} — no changes made.");
         }
     }
-
-    if dirty {
-        if let Err(err) = write_json(path, &data) {
-            logging::error(format!("Could not write {}: {err}", path.display()));
-            eprintln!("Error: {err}");
-            return 1;
-        }
+    match save_metadata(parsed.path, &data, dirty) {
+        Ok(()) => 0,
+        Err(code) => code,
     }
-    0
 }
 
 #[cfg(test)]
