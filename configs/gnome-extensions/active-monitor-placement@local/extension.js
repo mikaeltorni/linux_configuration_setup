@@ -285,68 +285,35 @@ function resolveWindowMonitor(win) {
  */
 function applyPlacement(win, phase, frozenActiveMonitor) {
   if (!isWindowMoveSafe(win)) {
-    // Last recheck: surface that we never got a move-safe window (mapping race).
-    if (phase === `delay-${RECHECK_DELAYS_MS[RECHECK_DELAYS_MS.length - 1]}`) {
-      console.log(`[active-monitor-placement] skip (${phase}): not-move-safe`);
-    }
+    logLastRecheckSkip(phase, 'not-move-safe');
     return 'pending';
   }
 
-  const display = global.display;
-  const monitorCount = typeof display.get_n_monitors === 'function'
-    ? display.get_n_monitors()
-    : 0;
-  // Never re-resolve the live pointer here: use the per-open frozen target so
-  // delayed rechecks cannot thrash across monitors when focus/pointer moves.
-  const activeMonitor = Number(frozenActiveMonitor);
-  const windowMonitor = resolveWindowMonitor(win);
-  const skipTaskbar = isSkipTaskbar(win);
+  const ctx = resolvePlacementContext(win, frozenActiveMonitor);
 
   // Second hard gate: never pass an unassigned window into move_to_monitor.
-  if (windowMonitor < 0 || windowMonitor >= monitorCount) {
-    if (phase === `delay-${RECHECK_DELAYS_MS[RECHECK_DELAYS_MS.length - 1]}`) {
-      console.log(`[active-monitor-placement] skip (${phase}): unassigned-monitor`);
-    }
+  if (!gateWindowMonitorBounds(ctx.windowMonitor, ctx.monitorCount, phase)) {
     return 'pending';
   }
-  if (
-    !Number.isFinite(activeMonitor) ||
-    activeMonitor < 0 ||
-    activeMonitor >= monitorCount
-  ) {
-    console.log(`[active-monitor-placement] skip (${phase}): invalid-active-monitor`);
+  if (!gateActiveMonitorBounds(ctx.activeMonitor, ctx.monitorCount, phase)) {
     return 'pending';
   }
 
   const decision = decideActiveMonitorPlacement({
-    skipTaskbar,
-    windowMonitor,
-    activeMonitor: Math.trunc(activeMonitor),
-    monitorCount,
+    skipTaskbar: ctx.skipTaskbar,
+    windowMonitor: ctx.windowMonitor,
+    activeMonitor: Math.trunc(ctx.activeMonitor),
+    monitorCount: ctx.monitorCount,
   });
-
   if (!decision.shouldMove) {
-    // Terminal when already on the frozen target: stop rechecks so multi/split
-    // place_on_primary can move to primary without a later recheck undoing it.
-    if (shouldStopPlacementRechecks(decision)) {
-      return 'settled';
-    }
-    // Quiet for skip-taskbar / still-unassigned.
-    if (
-      decision.reason !== 'skip-taskbar' &&
-      decision.reason !== 'unassigned-monitor'
-    ) {
-      console.log(`[active-monitor-placement] skip (${phase}): ${decision.reason}`);
-    }
-    return 'pending';
+    return handleNoMoveDecision(decision, phase);
   }
 
-  const target = Number(decision.targetMonitor);
-  if (!Number.isFinite(target) || target < 0 || target >= monitorCount) {
-    console.log(`[active-monitor-placement] refuse move with invalid target ${target}`);
+  const targetIndex = gateTargetMonitor(
+    Number(decision.targetMonitor), ctx.monitorCount);
+  if (targetIndex < 0) {
     return 'pending';
   }
-  const targetIndex = Math.trunc(target);
 
   // Idempotent: race already placed us on the frozen target — treat as settled.
   if (resolveWindowMonitor(win) === targetIndex) {
@@ -358,6 +325,143 @@ function applyPlacement(win, phase, frozenActiveMonitor) {
     return 'pending';
   }
 
+  return performMonitorMove(win, targetIndex, ctx.windowMonitor, decision, phase);
+}
+
+/**
+ * Whether `phase` is the last scheduled recheck (used for race diagnostics).
+ *
+ * @param {string} phase - Log label for which recheck fired (e.g. "delay-1600").
+ * @returns {boolean} true when phase matches the final RECHECK_DELAYS_MS entry.
+ */
+function isLastRecheckPhase(phase) {
+  return phase === `delay-${RECHECK_DELAYS_MS[RECHECK_DELAYS_MS.length - 1]}`;
+}
+
+/**
+ * Log a skip on the last recheck only, so mapping races stay visible once.
+ *
+ * @param {string} phase - Log label for which recheck fired.
+ * @param {string} reason - Skip reason appended to the log line.
+ * @returns {void}
+ */
+function logLastRecheckSkip(phase, reason) {
+  // Last recheck: surface that we never got past this gate (mapping race).
+  if (isLastRecheckPhase(phase)) {
+    console.log(`[active-monitor-placement] skip (${phase}): ${reason}`);
+  }
+}
+
+/**
+ * Snapshot the display/window context for one placement attempt.
+ *
+ * Never re-resolves the live pointer here: uses the per-open frozen target so
+ * delayed rechecks cannot thrash across monitors when focus/pointer moves.
+ *
+ * @param {Meta.Window} win - Candidate window.
+ * @param {number} frozenActiveMonitor - Target monitor snapshotted for this open.
+ * @returns {{monitorCount: number, activeMonitor: number, windowMonitor: number, skipTaskbar: boolean}}
+ *   The resolved monitor count, frozen target, window monitor and taskbar flag.
+ */
+function resolvePlacementContext(win, frozenActiveMonitor) {
+  const display = global.display;
+  const monitorCount = typeof display.get_n_monitors === 'function'
+    ? display.get_n_monitors()
+    : 0;
+  return {
+    monitorCount,
+    activeMonitor: Number(frozenActiveMonitor),
+    windowMonitor: resolveWindowMonitor(win),
+    skipTaskbar: isSkipTaskbar(win),
+  };
+}
+
+/**
+ * Gate the window's current monitor index against the display bounds.
+ *
+ * @param {number} windowMonitor - Window monitor index from resolveWindowMonitor.
+ * @param {number} monitorCount - Number of connected monitors.
+ * @param {string} phase - Log label for which recheck fired.
+ * @returns {boolean} true when the window has an assigned, in-range monitor.
+ */
+function gateWindowMonitorBounds(windowMonitor, monitorCount, phase) {
+  if (windowMonitor < 0 || windowMonitor >= monitorCount) {
+    logLastRecheckSkip(phase, 'unassigned-monitor');
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Gate the frozen active-monitor target against the display bounds.
+ *
+ * @param {number} activeMonitor - Frozen target monitor index.
+ * @param {number} monitorCount - Number of connected monitors.
+ * @param {string} phase - Log label for which recheck fired.
+ * @returns {boolean} true when the target is a finite in-range monitor.
+ */
+function gateActiveMonitorBounds(activeMonitor, monitorCount, phase) {
+  if (
+    !Number.isFinite(activeMonitor) ||
+    activeMonitor < 0 ||
+    activeMonitor >= monitorCount
+  ) {
+    console.log(`[active-monitor-placement] skip (${phase}): invalid-active-monitor`);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Resolve a no-move policy decision into a placement outcome.
+ *
+ * Terminal when already on the frozen target: stop rechecks so multi/split
+ * place_on_primary can move to primary without a later recheck undoing it.
+ * Quiet for skip-taskbar / still-unassigned.
+ *
+ * @param {{shouldMove: boolean, reason: string}} decision - Pure policy decision.
+ * @param {string} phase - Log label for which recheck fired.
+ * @returns {'settled'|'pending'} settled when rechecks should stop.
+ */
+function handleNoMoveDecision(decision, phase) {
+  if (shouldStopPlacementRechecks(decision)) {
+    return 'settled';
+  }
+  if (
+    decision.reason !== 'skip-taskbar' &&
+    decision.reason !== 'unassigned-monitor'
+  ) {
+    console.log(`[active-monitor-placement] skip (${phase}): ${decision.reason}`);
+  }
+  return 'pending';
+}
+
+/**
+ * Validate the policy's target monitor and convert it to an integer index.
+ *
+ * @param {number} target - Raw target monitor from the policy decision.
+ * @param {number} monitorCount - Number of connected monitors.
+ * @returns {number} Truncated target index, or -1 when the target is invalid.
+ */
+function gateTargetMonitor(target, monitorCount) {
+  if (!Number.isFinite(target) || target < 0 || target >= monitorCount) {
+    console.log(`[active-monitor-placement] refuse move with invalid target ${target}`);
+    return -1;
+  }
+  return Math.trunc(target);
+}
+
+/**
+ * Perform the Mutter move_to_monitor call for a validated target.
+ *
+ * @param {Meta.Window} win - Candidate window (already gated move-safe).
+ * @param {number} targetIndex - Validated target monitor index.
+ * @param {number} windowMonitor - Window's current monitor index (for the log).
+ * @param {{reason: string}} decision - Policy decision that requested the move.
+ * @param {string} phase - Log label for which recheck fired.
+ * @returns {'moved'|'pending'} moved on success; pending on JS exception.
+ */
+function performMonitorMove(win, targetIndex, windowMonitor, decision, phase) {
   try {
     win.move_to_monitor(targetIndex);
     console.log(
