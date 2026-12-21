@@ -39,12 +39,6 @@ if [[ $- == *i* && -n ${KITTY_WINDOW_ID:-} && -r $HOME/.local/share/kitty-blesh/
   ble-face command_builtin='fg=81,bold'
   ble-face command_file='fg=81,bold'
   ble-face syntax_delimiter='fg=214,bold'
-  # Plain words that merely match an existing path (e.g. the word "projects")
-  # must not be styled as path links; only commands and operators are colored.
-  for _kitty_shell_face in filename_directory filename_directory_sticky filename_link filename_orphan filename_setuid filename_setgid filename_executable filename_other filename_socket filename_pipe filename_character filename_block filename_warning filename_url filename_ls_colors; do
-    ble-face "$_kitty_shell_face="
-  done
-  unset _kitty_shell_face
 fi
 # kitty-shell-highlighting end
 BLOCK
@@ -53,6 +47,23 @@ BLOCK
 # kitty-shell-highlighting begin
 if [[ $- == *i* && -n ${KITTY_WINDOW_ID:-} && -n ${BLE_VERSION:-} ]]; then
   ble-attach
+  # Highlight only real paths: a word containing a path separator keeps the
+  # filename face, while a bare word that merely matches an existing file or
+  # directory (e.g. "projects" inside a sentence) stays plain. Command-position
+  # words keep their command color.
+  _kitty_hfw_stock="$(declare -f ble/progcolor/highlight-filename.wattr)"
+  eval "${_kitty_hfw_stock/ble\/progcolor\/highlight-filename.wattr/_kitty_hfw_stock_fn}"
+  unset _kitty_hfw_stock
+  ble/progcolor/highlight-filename.wattr() {
+    local p0=$1 p1=$2
+    if ((p0<p1)) && [[ $bleopt_highlight_filename ]]; then
+      local wtxt=${text:p0:p1-p0}
+      if [[ $wtxt != */* && $wtype != ${_ble_ctx_CMDI:-2} ]]; then
+        return 0
+      fi
+      _kitty_hfw_stock_fn "$p0" "$p1"
+    fi
+  }
 fi
 # kitty-shell-highlighting end
 BLOCK
