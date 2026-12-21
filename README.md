@@ -349,9 +349,27 @@ gsettings get org.gnome.desktop.wm.preferences focus-new-windows  # 'strict'
 bash install.sh --detect | grep '^new_window_focus'
 ```
 
-Run `bash install.sh --reconfigure new_window_focus` to reapply the policy.
-`bash install.sh --uninstall new_window_focus` resets only this preference
-to the GNOME default.
+On X11, Kitty can request focus again after GNOME displays the window.
+When Kitty is installed, the component adds a launcher at `~/.local/bin/kitty`
+that turns off this extra request for new terminals, including ACC and Notes
+windows. Keep `~/.local/bin` ahead of `/usr/bin` in `PATH`. Running
+`/usr/bin/kitty` directly bypasses the launcher. If Kitty lacks the required
+GLFW hook, the launcher prints a warning and continues with native startup.
+
+The installer saves an existing user launcher as
+`~/.local/bin/.kitty-before-new-window-focus` and continues to use it.
+Run `bash install.sh --reconfigure new_window_focus` to reapply the policy
+or add the launcher after installing Kitty.
+`bash install.sh --uninstall new_window_focus` resets the GNOME preference,
+removes the managed launcher and restores the previous one if present.
+
+To check focus changes on a disposable GNOME desktop, use the sibling
+tiling project's Xvfb runner with Kitty, GTK 3, xmessage, xev and xdotool
+installed. From the live checkout, run
+
+```bash
+bash ../linux_automatic_window_tiling/tests/run_isolated_gnome.sh bash tests/check_window_focus_x11.sh
+```
 
 ## Persistent X11 login (`x11_session`)
 
