@@ -20,13 +20,15 @@ detect_rtc() {
   local v; v="$(timedatectl show -p LocalRTC --value 2>/dev/null)"; [ "$v" = "yes" ]
 }
 detect_clock_calendar()    { [ "$(cfg_get org.gnome.desktop.interface clock-show-weekday)" = "true" ]; }
-# Detect whether GNOME desktop notification banners are hidden.
+# Detect whether only screenshot-done notifications are hidden: the
+# screenshot-no-notification extension must be installed and enabled (all other
+# banners stay visible because show-banners is left at its GNOME default).
 # Parameters: none.
-# Returns: 0 when org.gnome.desktop.notifications show-banners is false, 1 otherwise.
+# Returns: 0 when the screenshot-no-notification extension is installed and enabled, 1 otherwise.
 detect_hide_notification_banners() {
   printf 'parameters=none\n' >&2
   local status=1
-  if [ "$(cfg_get org.gnome.desktop.notifications show-banners)" = "false" ]; then
+  if detect_screenshot_no_notification_extension; then
     status=0
   fi
   printf '%s\n' "$status" >&2
@@ -118,15 +120,19 @@ uninstall_clock_calendar() {
   cfg_reset org.gnome.desktop.interface clock-show-weekday
   cfg_reset org.gnome.desktop.interface clock-show-date
 }
-# Reset GNOME desktop notification banners to the default setting.
+# Restore stock notifications: remove the screenshot-no-notification extension
+# and reset the notification banner key to its GNOME default, so every banner
+# (including the screenshot-done one) shows again.
 # Parameters: none.
 # Returns: 0.
 uninstall_hide_notification_banners() {
   printf 'parameters=none\n' >&2
-  msg "Re-enabling desktop notification banners"
+  msg "Restoring stock notifications (banners and screenshot notification)"
+  uninstall_screenshot_no_notification_extension
+  local status=$?
   cfg_reset org.gnome.desktop.notifications show-banners
-  printf '0\n' >&2
-  return 0
+  printf '%s\n' "$status" >&2
+  return "$status"
 }
 uninstall_disable_auto_lock() {
   msg "Re-enabling screen auto-lock defaults"

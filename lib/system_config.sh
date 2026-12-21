@@ -46,10 +46,16 @@ configure_clock_calendar() {
 
 # ── Notification banners configuration ───────────────────────────────────────
 
-# configure_hide_notification_banners — Hide GNOME desktop notification banners
-#   (Do Not Disturb). Runs as the default-on `hide_notification_banners`
-#   component and can be skipped explicitly with CFG_HIDE_NOTIFICATION_BANNERS=off
-#   (default on; any other value is rejected with status 2 and changes nothing).
+# configure_hide_notification_banners — Hide only the screenshot-done
+#   notification while keeping every other notification banner (USB
+#   safe-to-remove, apps, system) visible. Runs as the default-on
+#   `hide_notification_banners` component and can be skipped explicitly with
+#   CFG_HIDE_NOTIFICATION_BANNERS=off (default on; any other value is rejected
+#   with status 2 and changes nothing). When on, it resets
+#   org.gnome.desktop.notifications show-banners to the GNOME default —
+#   undoing the old global Do-Not-Disturb write — and installs the
+#   screenshot-no-notification@local GNOME Shell extension, which withdraws
+#   only the "Screenshot captured" banner on the screenshot-taken signal.
 # Parameters: none.
 # Returns: 0 when applied or explicitly skipped, 2 on an invalid option value.
 configure_hide_notification_banners() {
@@ -59,8 +65,8 @@ configure_hide_notification_banners() {
     on)
       ;;
     off)
-      msg "Keeping desktop notification banners enabled (CFG_HIDE_NOTIFICATION_BANNERS=off)"
-      log "info" "CFG_HIDE_NOTIFICATION_BANNERS requested state: off — leaving notification banner key untouched"
+      msg "Keeping stock notifications (CFG_HIDE_NOTIFICATION_BANNERS=off)"
+      log "info" "CFG_HIDE_NOTIFICATION_BANNERS requested state: off — leaving notification banner key and screenshot extension untouched"
       printf '0\n' >&2
       return 0
       ;;
@@ -71,10 +77,14 @@ configure_hide_notification_banners() {
       return 2
       ;;
   esac
-  msg "Hiding desktop notification banners (Do Not Disturb)"
-  user_gsettings_set_if_key_exists org.gnome.desktop.notifications show-banners false || true
-  printf '0\n' >&2
-  return 0
+  msg "Showing all notification banners; hiding only the screenshot-done notification"
+  if gsettings_key_exists org.gnome.desktop.notifications show-banners; then
+    user_gsettings reset org.gnome.desktop.notifications show-banners || true
+  fi
+  install_screenshot_no_notification_extension
+  local status=$?
+  printf '%s\n' "$status" >&2
+  return "$status"
 }
 
 # ── Screen lock configuration ────────────────────────────────────────────────

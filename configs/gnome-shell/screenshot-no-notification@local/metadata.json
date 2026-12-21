@@ -1,0 +1,6 @@
+{
+  "uuid": "screenshot-no-notification@local",
+  "name": "Screenshot No Notification",
+  "description": "Suppresses only the GNOME 'Screenshot captured' notification; all other notification banners (USB safe-to-remove, apps, system) stay visible.",
+  "shell-version": ["46"]
+}
