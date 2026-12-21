@@ -23,7 +23,7 @@ try:
         if select.select([terminal], [], [], 0.1)[0]:
             output += os.read(terminal, 65536)
         if not sent and time.monotonic() - started > 2:
-            os.write(terminal, b"cd projects && sudo ls | cat")
+            os.write(terminal, b"cd /tmp && sudo ls projects | cat")
             sent = True
         if sent and b"38;5;214" in output and b"sudo" in output:
             break
@@ -31,9 +31,14 @@ try:
     assert re.search(rb"38;5;81msudo", output), repr(output)
     assert re.search(rb"38;5;214m&&", output), repr(output)
     assert re.search(rb"38;5;214m\|", output), repr(output)
-    # A plain word that matches an existing directory must not be styled as a
-    # path link (directory face is underline,fg=33) outside command position.
-    assert b"38;5;33" not in output, repr(output)
+    # A real path used as an argument (contains a separator) keeps the directory
+    # face (underline,fg=33): /tmp must be highlighted, so 38;5;33 appears.
+    assert b"38;5;33" in output, repr(output)
+    # A bare word that merely matches an existing directory ("projects") must
+    # not be styled as a path link outside command position.
+    bare = re.search(rb"((?:\x1b\[[0-9;]*m)+)[^\x1b]*projects", output)
+    assert bare is not None, repr(output)
+    assert b"33" not in bare.group(1), repr(output)
 finally:
     os.kill(pid, signal.SIGKILL)
     os.waitpid(pid, 0)
