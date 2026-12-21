@@ -37,6 +37,15 @@ with open(sys.argv[1], encoding="utf-8") as source:
     assert json.load(source)["components"]["new_window_focus"]["on"] == 1
 PY
 
+# Existing launchers may select a GPU backend. Keep the launcher in the
+# execution path, including for remote control and Kitten subcommands.
+mkdir -p "$HOME/.local/bin"
+launcher="$HOME/.local/bin/kitty"
+cat > "$sandbox/original" <<'STUB'
+#!/bin/bash
+printf '%s\n' "$@"
+STUB
+install -m 755 "$sandbox/original" "$launcher"
 for action in --select --select --reconfigure; do
   if [[ "$action" == --reconfigure ]]; then
     gsettings set "${key[@]}" smart
@@ -45,8 +54,22 @@ for action in --select --select --reconfigure; do
   bash "$root/install.sh" "$action" new_window_focus </dev/null
   [[ "$(gsettings get "${key[@]}")" == "'strict'" ]]
   bash "$root/install.sh" --detect | grep -Fx $'new_window_focus\tinstalled'
+  for prefix in @ +kitten --version; do
+    [[ "$("$launcher" "$prefix" "two words")" == "$prefix"$'\ntwo words' ]]
+  done
+  mapfile -t argv < <("$launcher" --class kitty-acc-agent-codex bash -c 'two words')
+  [[ "${argv[0]}" == +launch && -f "${argv[1]}" ]]
+  [[ "${argv[*]:2}" == '--class kitty-acc-agent-codex bash -c two words' && "${#argv[@]}" == 7 ]]
 done
 bash "$root/install.sh" --uninstall new_window_focus
 [[ "$(gsettings get "${key[@]}")" == "$initial" ]]
 [[ "$(gsettings get org.gnome.desktop.wm.preferences focus-mode)" == "'sloppy'" ]]
+cmp "$launcher" "$sandbox/original"
+rm "$launcher"
+bash "$root/install.sh" --select new_window_focus
+if [[ -x /usr/bin/kitty ]]; then
+  "$launcher" --version | grep -i kitty
+fi
+bash "$root/install.sh" --uninstall new_window_focus
+[[ ! -e "$launcher" && ! -L "$launcher" ]]
 printf 'PASS: new window focus install, repeat, drift detection, reconfigure and reset\n'

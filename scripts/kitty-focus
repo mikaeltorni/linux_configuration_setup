@@ -1,0 +1,9 @@
+#!/bin/bash
+# Keep the user's launcher (for example a GLX workaround) on every path.
+set -eu
+kitty="$HOME/.local/bin/.kitty-before-new-window-focus"
+[[ -x "$kitty" ]] || kitty=/usr/bin/kitty
+case "${1:-}" in
+  @*|+*|icat|list-fonts|--version|-v|--help|-h) exec "$kitty" "$@" ;;
+esac
+exec "$kitty" +launch "$HOME/.local/lib/linux-configuration-setup/kitty_focus.py" "$@"
