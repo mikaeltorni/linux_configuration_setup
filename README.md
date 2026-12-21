@@ -215,6 +215,7 @@ CFG_KITTY_IGNORE_APOSTROPHE=on bash install.sh --select kitty_ignore_apostrophe
 | `org.gnome.desktop.interface` | `cursor-theme`, `cursor-size` | Purple Cross theme, 48 px | `cursor_theme` |
 | `org.gnome.desktop.interface` | `clock-show-weekday`, `clock-show-date` | `true` | `clock_calendar` |
 | `org.gnome.desktop.calendar` | `show-weekdate` | `true` | `clock_calendar` |
+| `org.gnome.desktop.wm.preferences` | `focus-new-windows` | `'strict'` | `new_window_focus` |
 | `org.gnome.desktop.notifications` | `show-banners` | reset to the GNOME default (`true`) when `CFG_HIDE_NOTIFICATION_BANNERS=on`, so non-screenshot banners (e.g. USB safe-to-remove) stay visible | `hide_notification_banners` |
 | `org.gnome.desktop.screensaver` | `lock-enabled`, `idle-activation-enabled` | `false` when `CFG_DISABLE_AUTO_LOCK=on` | `disable_auto_lock` |
 | `org.gnome.desktop.session` | `idle-delay` | `uint32 0` when auto-lock off; `IDL_MINUTES*60` otherwise | `disable_auto_lock` / `idle_timeout` |
@@ -334,6 +335,24 @@ CFG_HIDE_NOTIFICATION_BANNERS=off bash install.sh --select hide_notification_ban
 bash install.sh --uninstall hide_notification_banners           # restore all notifications
 ```
 
+## Keyboard focus when windows open (`new_window_focus`)
+
+GNOME's strict focus policy keeps your keyboard input in the current app
+when another ordinary window first appears. It takes effect immediately for
+the desktop user. You can still select a window by clicking it or using
+Alt+Tab. Dialogs belonging to the active app and explicit activation requests
+can still receive focus.
+
+```bash
+bash install.sh --select new_window_focus
+gsettings get org.gnome.desktop.wm.preferences focus-new-windows  # 'strict'
+bash install.sh --detect | grep '^new_window_focus'
+```
+
+Run `bash install.sh --reconfigure new_window_focus` to reapply the policy.
+`bash install.sh --uninstall new_window_focus` resets only this preference
+to the GNOME default.
+
 ## Persistent X11 login (`x11_session`)
 
 The master installer and `bash install.sh --default` select this component by
@@ -422,6 +441,7 @@ Run the shell and Python tests before changing installer behavior:
 ```bash
 bash tests/test_cursor_theme.sh
 bash tests/test_gnome_desktop.sh
+bash tests/test_new_window_focus.sh
 bash tests/test_shell_helpers.sh
 bash tests/test_active_monitor_placement.sh
 cargo test
@@ -592,6 +612,7 @@ or none, and **Enter** installs the selection. Components:
 | `rtc` | Local-time RTC (dual-boot clock fix) | on |
 | `clock_calendar` | Clock and calendar display | on |
 | `hide_notification_banners` | Hide only the screenshot-done notification (other banners such as USB safe-to-remove stay; skip with `CFG_HIDE_NOTIFICATION_BANNERS=off`) | on |
+| `new_window_focus` | Keep keyboard focus on the current app when new windows open | on |
 | `disable_auto_lock` | Disable screen auto-lock (skip with `CFG_DISABLE_AUTO_LOCK=off`) | on |
 | `session_restart` | Restart and power off without returning to the login screen | on |
 | `passwordless_keyring` | Prompt-free login keyring (skip with `CFG_PASSWORDLESS_KEYRING=off`) | on |
