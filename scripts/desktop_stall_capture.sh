@@ -11,18 +11,18 @@
 #   desktop_stall_capture.sh --dump-now [reason]
 set -euo pipefail
 
-STATE_DIR="${STALL_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop-stall}"
+STATE_DIR="${CFG_STALL_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/desktop-stall}"
 EPISODE_DIR="$STATE_DIR/episodes"
 LOG_FILE="$STATE_DIR/stall.log"
-COOLDOWN_SEC="${STALL_COOLDOWN_SEC:-60}"
-DFP_THRESHOLD="${STALL_DFP_THRESHOLD:-5}"
+COOLDOWN_SEC="${CFG_STALL_COOLDOWN_SEC:-60}"
+DFP_THRESHOLD="${CFG_STALL_DFP_THRESHOLD:-5}"
 LAST_DUMP_EPOCH=0
 DFP_SECOND=""
 DFP_COUNT=0
 
-if [[ -n "${LCS_SCRIPT_DIR:-}" && -f "${LCS_SCRIPT_DIR}/lib/logging.sh" ]]; then
+if [[ -n "${CFG_SCRIPT_DIR:-}" && -f "${CFG_SCRIPT_DIR}/lib/logging.sh" ]]; then
   # shellcheck source=/dev/null
-  source "${LCS_SCRIPT_DIR}/lib/logging.sh"
+  source "${CFG_SCRIPT_DIR}/lib/logging.sh"
 fi
 
 # _stall_log — append one line to the stall log and the centralized logger.
@@ -41,7 +41,7 @@ _stall_log() {
 }
 
 # dump_episode — write a stall snapshot (processes, udev, DFP, PA uinput).
-#   Args: $1 reason string. Returns: 0. Honors STALL_COOLDOWN_SEC.
+#   Args: $1 reason string. Returns: 0. Honors CFG_STALL_COOLDOWN_SEC.
 dump_episode() {
   local reason="${1:-unspecified}"
   local now dest
@@ -127,7 +127,7 @@ process_journal_line() {
 
 # follow_journal — stream journal lines into process_journal_line.
 follow_journal() {
-  ${STALL_JOURNAL_CMD:-journalctl -f -n 0 --no-pager -o short-iso} \
+  ${CFG_STALL_JOURNAL_CMD:-journalctl -f -n 0 --no-pager -o short-iso} \
     | while IFS= read -r line; do
         process_journal_line "$line" || true
       done

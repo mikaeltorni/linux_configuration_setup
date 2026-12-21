@@ -34,7 +34,7 @@ for round in 1 2; do
 done
 grep -Fq "$SCRIPT_DIR" "$(dsc_unit_path)"
 grep -Fq "$SCRIPT_DIR" "$(d2p_reapply_unit_path)"
-if rg -q '@LCS_SCRIPT_DIR@' "$(dsc_unit_path)" "$(d2p_reapply_unit_path)"; then exit 1; fi
+if rg -q '@CFG_SCRIPT_DIR@' "$(dsc_unit_path)" "$(d2p_reapply_unit_path)"; then exit 1; fi
 printf '# personal\nfont_size 13\n# managed\nconfirm_os_window_close 0\n' > "$TARGET_HOME/.config/kitty/kitty.conf"
 uninstall_kitty_defaults
 [[ "$(cat "$TARGET_HOME/.config/kitty/kitty.conf")" == $'# personal\nfont_size 13' ]]

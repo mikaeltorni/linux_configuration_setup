@@ -58,8 +58,8 @@ This repository configures the GNOME desktop environment after base packages are
 - **System configuration**: RTC to local time, clock/calendar display, screen auto-lock, and Restart/Power Off that reboots instead of returning to the login screen
 - **X11 login**: The default-on `x11_session` component disables Wayland in GDM and preserves automatic login. It applies at the next login without stopping the current session.
 - **Prompt-free credentials**: passwordless GNOME Login keyring for automatic-login sessions
-- **Color scheme**: Dark by default; set `DESKTOP_COLOR_SCHEME=light` (or type `light` at the prompt) for light mode. `DESKTOP_GTK_THEME` / `DESKTOP_ICON_THEME` override the GTK/icon theme names
-- **Cursor theme**: Bundled Purple Cross by default; set `CURSOR_SOURCE_FILE=/path/to/your.cur` (or type a path) to build the theme from your own cursor image
+- **Color scheme**: Dark by default; set `CFG_DESKTOP_COLOR_SCHEME=light` (or type `light` at the prompt) for light mode. `CFG_DESKTOP_GTK_THEME` / `CFG_DESKTOP_ICON_THEME` override the GTK/icon theme names
+- **Cursor theme**: Bundled Purple Cross by default; set `CFG_CURSOR_SOURCE_FILE=/path/to/your.cur` (or type a path) to build the theme from your own cursor image
 - **GNOME favorites**: Pins installed baseline desktop utilities and the
   default-on apps listed by Linux Installations Setup. System Monitor is
   skipped. The master installer can pass selected and managed app IDs so
@@ -128,29 +128,58 @@ sudo journalctl --rotate --vacuum-size=512M
 Verify the installed configuration with `systemd-analyze cat-config
 systemd/journald.conf`, `systemctl cat logrotate.timer`, and `sudo logrotate
 --debug /etc/logrotate.conf`. The isolated regression is `bash
-tests/test_log_retention.sh`; it uses `LOG_RETENTION_ROOT` to redirect filesystem
+tests/test_log_retention.sh`; it uses `CFG_LOG_RETENTION_ROOT` to redirect filesystem
 writes and mocks all service changes.
 
 ### Environment Variables
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `INSTALLER_NO_REBOOT` | `0` | Set to `1` to skip reboot message |
-| `DESKTOP_COLOR_SCHEME` | `dark` | `dark` or `light` color scheme (`dark_mode` component) |
-| `DESKTOP_GTK_THEME` | _(auto)_ | Override the GTK theme name (`dark_mode` component) |
-| `DESKTOP_ICON_THEME` | `Yaru` | Override the icon theme name (`dark_mode` component) |
-| `FAVORITES_APPS` | _(installed apps)_ | Comma/space-separated `.desktop` ids for the dock (`favorites` component); full manual override |
-| `LIS_INSTALL_SH` | _(sibling Linux Installations Setup checkout)_ | Installer used to read favorite metadata when the package checkout has a different location |
-| `SELECTED_FAVORITE_APPS` | _(unset)_ | Internal master-installer handoff: comma/space-separated program-menu favourites merged with baseline dock entries |
-| `MANAGED_FAVORITE_APPS` | _(unset)_ | Internal master handoff: complete favourite-capable `.desktop` id set used to reconcile installer-owned dock entries while preserving unrelated favourites |
-| `SELECTED_STARTUP_APPS` | _(unset)_ | Internal master handoff: semicolon-separated selected launcher groups; pipe separates filename alternatives |
-| `MANAGED_STARTUP_APPS` | _(unset)_ | Internal master handoff: complete startup-capable launcher set. It is the reconciler's authority boundary — persisted entries outside it are preserved, so a partial handoff never deletes startup apps it was not told about |
-| `KITTY_IGNORE_APOSTROPHE` | `on` | `on` consumes unmodified apostrophes outside tmux; `off` removes the filter (`kitty_ignore_apostrophe` component) |
-| `HIDE_NOTIFICATION_BANNERS` | `on` | `on` hides GNOME desktop notification banners (Do Not Disturb); `off` keeps stock notification banners (`hide_notification_banners` component) |
-| `DISABLE_AUTO_LOCK` | `on` | `on` disables screen auto-lock/idle activation; `off` keeps GNOME's stock lock behavior (`disable_auto_lock` component) |
-| `PASSWORDLESS_KEYRING` | `on` | `on` migrates the login keyring to prompt-free; `off` keeps the login keyring password-protected (`passwordless_keyring` component) |
-| `TARGET_HOME_OVERRIDE` | Target user's passwd home | Override the target home for isolated installer tests/automation |
-| `CURSOR_SOURCE_FILE` | bundled `purple_cross.cur` | Path to your own cursor image (`cursor_theme` component) |
+Variables owned by this repository use the `CFG_` prefix. `INSTALLER_NO_REBOOT`,
+`INSTALLER_PRODUCTION`, `TARGET_HOME_OVERRIDE` and the `SELECTED_*` /
+`MANAGED_*` handoff variables are shared master-installer / framework contracts
+(owned by `installation_scripts` / `linux_installation_scripts_functions` /
+`linux_active_monitor_placement`) and keep their names; so do third-party
+product variables (`KITTY_WINDOW_ID`, `BLE_VERSION`) and generic system
+variables (`PATH`, `HOME`, `XDG_*`, …).
+
+| Variable | Meaning | Default | Where read/written |
+|----------|---------|---------|--------------------|
+| `CFG_DESKTOP_COLOR_SCHEME` | `dark` or `light` color scheme (`dark_mode` component) | `dark` | `lib/system_config.sh` (via `resolve_user_value`) |
+| `CFG_DESKTOP_GTK_THEME` | Override the GTK theme name | _(auto)_ | `lib/system_config.sh` |
+| `CFG_DESKTOP_ICON_THEME` | Override the icon theme name | `Yaru` | `lib/system_config.sh` |
+| `CFG_FAVORITES_APPS` | Comma/space-separated `.desktop` ids for the dock; full manual override | _(installed apps)_ | `lib/gnome_desktop.sh` (via `resolve_user_value`) |
+| `CFG_LIS_INSTALL_SH` | Installer used to read favorite metadata when the package checkout has a different location | _(sibling Linux Installations Setup checkout)_ | `lib/gnome_desktop.sh` |
+| `CFG_KITTY_IGNORE_APOSTROPHE` | `on` consumes unmodified apostrophes outside tmux; `off` removes the filter | `on` | `lib/kitty_input.sh` |
+| `CFG_HIDE_NOTIFICATION_BANNERS` | `on` hides GNOME notification banners (Do Not Disturb); `off` keeps stock banners | `on` | `lib/system_config.sh` |
+| `CFG_DISABLE_AUTO_LOCK` | `on` disables screen auto-lock/idle activation; `off` keeps stock lock behavior | `on` | `lib/system_config.sh` |
+| `CFG_DISABLE_USER_EXTENSIONS` | `on` writes `disable-user-extensions=false`; `off` skips the write | `on` | `lib/active_monitor.sh` |
+| `CFG_PASSWORDLESS_KEYRING` | `on` migrates the login keyring to prompt-free; `off` keeps it password-protected | `on` | `lib/keyring.sh`, `lib/keyring_helpers.sh` |
+| `CFG_CURSOR_SOURCE_FILE` | Path to your own cursor image | bundled `purple_cross.cur` | `lib/cursor_theme_helpers.sh` (via `resolve_user_value`) |
+| `CFG_DASH_TO_PANEL_EXTENSION_ID` | Dash-to-Panel extension UUID to install | `dash-to-panel@jderose9.github.com` | `lib/dash_to_panel.sh` |
+| `CFG_DASH_TO_PANEL_EXTENSION_URL` | Download URL for the extension zip (must pair with a matching SHA-256 override) | pinned home-sweet-gnome release | `lib/dash_to_panel.sh` |
+| `CFG_DASH_TO_PANEL_EXTENSION_SHA256` | Expected SHA-256 of the extension zip (fail closed on mismatch) | pinned release hash | `lib/dash_to_panel.sh` |
+| `CFG_ACTIVE_MONITOR_PLACEMENT_DIR` | Sibling checkout used for the owner-routed active-monitor installer | `../linux_active_monitor_placement` | `lib/active_monitor.sh` |
+| `CFG_STALL_STATE_DIR` | Desktop-stall capture state directory | `$XDG_STATE_HOME/desktop-stall` | `scripts/desktop_stall_capture.sh` |
+| `CFG_STALL_COOLDOWN_SEC` | Minimum seconds between stall dumps | `60` | `scripts/desktop_stall_capture.sh` |
+| `CFG_STALL_DFP_THRESHOLD` | DFP probe-loop events within the window that trigger a dump | `5` | `scripts/desktop_stall_capture.sh` |
+| `CFG_STALL_JOURNAL_CMD` | Journal follow command used during a stall episode | `journalctl -f -n 0 --no-pager -o short-iso` | `scripts/desktop_stall_capture.sh` |
+| `CFG_SCRIPT_DIR` | Checkout path injected as `Environment=` into the installed user systemd units (`dash-to-panel-reapply.service`, `desktop-stall-capture.service`) | installer checkout | written by `lib/dash_to_panel.sh`, `lib/desktop_stall.sh`; read by `scripts/reapply_dash_to_panel.sh`, `scripts/desktop_stall_capture.sh` |
+| `CFG_IDL_CONFIG_FILE` | Idle-timeout state file (`IDL_MINUTES`/`IDLM_MINUTES`) | `~/.config/linux-configuration-setup/idle-timeout.env` | `scripts/idl-common.sh` |
+| `CFG_IDL_COMMON` | Path of `idl-common.sh` sourced by the installed `idl`/`idlm` helpers | `~/.local/libexec/linux-configuration-setup/idl-common.sh` | `scripts/idl`, `scripts/idlm-watcher.sh` |
+| `CFG_LOG_RETENTION_ROOT` | Filesystem root override for the log-retention regression | _(real `/`)_ | `lib/log_retention.sh`, `tests/test_log_retention.sh` |
+| `CFG_LOG_LEVEL` | Minimum log level (`verbose`/`debug`/`info`/`warn`/`error`) | `info` | `lib/logging.sh` |
+| `CFG_LOG_DIR` | Log directory override for the Rust `lcs-tools` helpers | repo default | `src/logging.rs` |
+| `CFG_GDM_CUSTOM_CONF` | GDM custom.conf path override (tests) | `/etc/gdm3/custom.conf` | `lib/x11_session.sh` |
+| `CFG_GDM_XSESSIONS_DIR` | XSessions directory override (tests) | `/usr/share/xsessions` | `lib/x11_session.sh` |
+| `CFG_SEAGATE_LABEL_DIR` | `/dev/disk/by-label` override for the Seagate mount unit | `/dev/disk/by-label` | `scripts/mount_seagate_volumes.sh` |
+| `CFG_KITTY_BLE_ARCHIVE` | Pre-downloaded ble.sh release archive for the Kitty highlighting install | _(download pinned nightly)_ | `lib/kitty_shell_highlighting.sh`, `scripts/kitty_shell_highlighting.sh` |
+| `CFG_SESSION_RESTART_DROPIN_DEST` | Destination of the logind session-restart drop-in (tests) | `/etc/systemd/logind.conf.d/50-immediate-session-restart.conf` | `lib/system_config.sh` |
+| `CFG_BIN` | Prebuilt `lcs-tools` helper binary (located or built, then exported) | `dist/lcs-tools` | `lib/lcs_bin.sh` |
+| `CFG_RUST_IMAGE` | Container image used to build `lcs-tools` | `rust:1.99.1-bookworm` | `scripts/build_lcs_tools.sh` |
+| `CFG_PYTHON_CANDIDATES` | Candidate list override for Python discovery | `python3 /usr/bin/python3` | `lib/helpers.sh` |
+| `CFG_CURRENT` | Internal IPC: current gsettings string-array value passed to `lcs-tools` | _(unset)_ | `lib/gsettings_helpers.sh`, `src/gsettings_strv.rs` |
+| `INSTALLER_NO_REBOOT` | Set to `1` to skip reboot message (shared framework var, not renamed) | `0` | `install.sh` |
+| `TARGET_HOME_OVERRIDE` | Override the target home for isolated installer tests/automation (shared with `linux_active_monitor_placement`) | Target user's passwd home | `install.sh`, `lib/active_monitor.sh` |
+| `SELECTED_FAVORITE_APPS` / `MANAGED_FAVORITE_APPS` / `SELECTED_STARTUP_APPS` / `MANAGED_STARTUP_APPS` | Internal master-installer handoff variables (owned by `installation_scripts`, not renamed) | _(unset)_ | `lib/gnome_desktop.sh`, `lib/autostart.sh` |
 
 These overrides are read from the environment on non-interactive runs (including
 the master installer); on an interactive terminal each prompts with its default
@@ -173,25 +202,25 @@ and clears the recorded settings.
 The Kitty filter can be switched in place without running unrelated components:
 
 ```bash
-KITTY_IGNORE_APOSTROPHE=off bash install.sh --select kitty_ignore_apostrophe
-KITTY_IGNORE_APOSTROPHE=on bash install.sh --select kitty_ignore_apostrophe
+CFG_KITTY_IGNORE_APOSTROPHE=off bash install.sh --select kitty_ignore_apostrophe
+CFG_KITTY_IGNORE_APOSTROPHE=on bash install.sh --select kitty_ignore_apostrophe
 ```
 
 ### GSettings keys written
 
 | Schema | Key | Value | Component |
 | --- | --- | --- | --- |
-| `org.gnome.desktop.interface` | `color-scheme` | `'dark'` (or `DESKTOP_COLOR_SCHEME`) | `dark_mode` |
-| `org.gnome.desktop.interface` | `gtk-theme`, `icon-theme` | `DESKTOP_GTK_THEME` / `DESKTOP_ICON_THEME` (`Yaru`) | `dark_mode` |
+| `org.gnome.desktop.interface` | `color-scheme` | `'dark'` (or `CFG_DESKTOP_COLOR_SCHEME`) | `dark_mode` |
+| `org.gnome.desktop.interface` | `gtk-theme`, `icon-theme` | `CFG_DESKTOP_GTK_THEME` / `CFG_DESKTOP_ICON_THEME` (`Yaru`) | `dark_mode` |
 | `org.gnome.desktop.interface` | `cursor-theme`, `cursor-size` | Purple Cross theme, 48 px | `cursor_theme` |
 | `org.gnome.desktop.interface` | `clock-show-weekday`, `clock-show-date` | `true` | `clock_calendar` |
 | `org.gnome.desktop.calendar` | `show-weekdate` | `true` | `clock_calendar` |
-| `org.gnome.desktop.notifications` | `show-banners` | `false` when `HIDE_NOTIFICATION_BANNERS=on` | `hide_notification_banners` |
-| `org.gnome.desktop.screensaver` | `lock-enabled`, `idle-activation-enabled` | `false` when `DISABLE_AUTO_LOCK=on` | `disable_auto_lock` |
+| `org.gnome.desktop.notifications` | `show-banners` | `false` when `CFG_HIDE_NOTIFICATION_BANNERS=on` | `hide_notification_banners` |
+| `org.gnome.desktop.screensaver` | `lock-enabled`, `idle-activation-enabled` | `false` when `CFG_DISABLE_AUTO_LOCK=on` | `disable_auto_lock` |
 | `org.gnome.desktop.session` | `idle-delay` | `uint32 0` when auto-lock off; `IDL_MINUTES*60` otherwise | `disable_auto_lock` / `idle_timeout` |
 | `org.gnome.desktop.peripherals.mouse` / `.touchpad` | `accel-profile`, `speed` | `'flat'`, `0.0` | `mouse_accel` |
 | `org.gnome.shell` | `favorite-apps` | baseline + selected `.desktop` ids | `favorites` |
-| `org.gnome.shell` | `enabled-extensions`, `disabled-extensions`, `disable-user-extensions` | bundled extension UUIDs; `false` unless `DISABLE_USER_EXTENSIONS=off` | several |
+| `org.gnome.shell` | `enabled-extensions`, `disabled-extensions`, `disable-user-extensions` | bundled extension UUIDs; `false` unless `CFG_DISABLE_USER_EXTENSIONS=off` | several |
 | `org.gnome.shell.extensions.user-theme` | `name` | `Yaru` (or chosen theme) | `dark_mode` |
 | `org.gnome.mutter` | `experimental-features` | `[]` on X11, `['variable-refresh-rate']` on Wayland | `display_refresh` |
 | `org.gnome.mutter` | `dynamic-workspaces` | — | set `false` where applicable |
@@ -202,33 +231,33 @@ KITTY_IGNORE_APOSTROPHE=on bash install.sh --select kitty_ignore_apostrophe
 Root-owned writes (reported, not prompted, in user mode): `/etc/gdm3/custom.conf`
 (`WaylandEnable=false`, `XorgEnable=true`, backup `custom.conf.before-x11-session`),
 `/etc/systemd/logind.conf.d/` drop-in (`InhibitDelayMaxSec=0`, override
-`SESSION_RESTART_DROPIN_DEST`), journald limits via `configs/logging/journald.conf`,
+`CFG_SESSION_RESTART_DROPIN_DEST`), journald limits via `configs/logging/journald.conf`,
 rsyslog rotation (original backed up to `/var/backups/log-retention/`), udev rule
 `61-hide-crosswind-xorg.rules`, Xorg drop-in `91-ignore-hotplug-joysticks.conf`.
 
 User units under `~/.config/systemd/user/`: `dash-to-panel-reapply.service`,
 `desktop-stall-capture.service`, `idlm-watcher.service`,
 `passwordless-keyring-activation.service`, `seagate-volumes-mount.service`
-(label prefix via `SEAGATE_LABEL_DIR`); helpers in
+(label prefix via `CFG_SEAGATE_LABEL_DIR`); helpers in
 `~/.local/libexec/linux-configuration-setup/` (`idl`, `idlm`, `idl-common.sh`,
 state `~/.config/linux-configuration-setup/idle-timeout.env` with
 `IDL_MINUTES`/`IDLM_MINUTES`, the latter defaulting to 1). Installed commands:
 `~/.local/bin/gnome-shell-reload`, `~/.local/bin/pin-window-to-active-monitor.sh`,
-`idl`, `idlm`, `gdm-x11`, and the Rust `lcs-tools` (`LCS_BIN` / `LCS_RUST_IMAGE`,
+`idl`, `idlm`, `gdm-x11`, and the Rust `lcs-tools` (`CFG_BIN` / `CFG_RUST_IMAGE`,
 default `rust:1.99.1-bookworm`).
 
 Bundled GNOME extensions: `active-monitor-placement@local` and
 `gnome-shell-reload@local`, deployed under
 `~/.local/share/gnome-shell/extensions/`. Kitty shell highlighting installs
 the pinned ble.sh nightly `ble-nightly-20261031+1529427.tar.xz` into
-`~/.local/share/kitty-blesh` (`KITTY_BLE_ARCHIVE` / `BLE_VERSION` overrides for
+`~/.local/share/kitty-blesh` (`CFG_KITTY_BLE_ARCHIVE` / `BLE_VERSION` overrides for
 testing).
 
 Named selections live in `installation_configs/` (`default.json`, `empty.json`,
 `--config NAME`); each component entry carries `on`, `favorite`, `startup`,
 `sticky`, `uninstall`, `workspace`, `config_value` flags. Desktop-stall capture
-tuning: `STALL_COOLDOWN_SEC` (60), `STALL_DFP_THRESHOLD`, `STALL_JOURNAL_CMD`,
-`STALL_STATE_DIR`.
+tuning: `CFG_STALL_COOLDOWN_SEC` (60), `CFG_STALL_DFP_THRESHOLD`, `CFG_STALL_JOURNAL_CMD`,
+`CFG_STALL_STATE_DIR`.
 
 ## Keyboard-free GNOME Shell restart
 
@@ -328,7 +357,7 @@ limitation and defers the system change. `--detect` reports the global GDM
 policy, so it can remain absent after a successful account-only selection.
 Missing GDM configuration, malformed INI, or no installed X11 session under
 `/usr/share/xsessions` causes a failure before configuration is modified.
-`GDM_CUSTOM_CONF` and `GDM_XSESSIONS_DIR` override these paths for isolated tests.
+`CFG_GDM_CUSTOM_CONF` and `CFG_GDM_XSESSIONS_DIR` override these paths for isolated tests.
 `gdm-x11` accepts `apply CONFIG XSESSIONS` and `check CONFIG`. The installer
 builds or resolves the native command using Cargo, a fresh existing binary, or
 a container build. The Python script `scripts/gdm_x11.py` remains a test
@@ -356,7 +385,7 @@ The `passwordless_keyring` component keeps Secret Service enabled but removes
 its at-rest password. This prevents unlock dialogs during automatic login and
 when applications access stored credentials. Because this weakens at-rest
 protection, it is an explicit, default-on installer component: run with
-`PASSWORDLESS_KEYRING=off` (or deselect the component) to keep the login
+`CFG_PASSWORDLESS_KEYRING=off` (or deselect the component) to keep the login
 keyring password-protected. Existing items are migrated into
 a verified replacement. Fresh automatic-login keyrings are first unlocked
 silently through the empty-password service override; the migration helper
@@ -425,7 +454,7 @@ linux_configuration_setup/
 When a sibling `linux_active_monitor_placement` checkout is available,
 `--select active_monitor_placement`, `--reconfigure active_monitor_placement`,
 `--uninstall active_monitor_placement`, and `--detect` delegate this component
-to its standalone installer. Set `ACTIVE_MONITOR_PLACEMENT_DIR` to use a
+to its standalone installer. Set `CFG_ACTIVE_MONITOR_PLACEMENT_DIR` to use a
 checkout at a different location. With no installer at the resolved path,
 Configuration Setup uses the legacy bundled deployment for compatibility.
 
@@ -489,8 +518,8 @@ This repo is run **after** `linux_installations_setup` has cloned it. It require
 - PWAs (Monkeytype, ChatGPT, Claude, etc.) are installed manually from Chrome — this repo no longer creates their desktop entries, icons, or autostart files. Once you have installed a PWA, the `app-rules@local` extension assigns its window to the mapped workspace. Monkeytype is excluded from pointer-monitor placement so that pin can keep it on monitor 2. If a PWA does not land on its workspace, verify the extension is enabled and that the PWA's window class matches a rule.
 - `bash install.sh --select dash_to_panel` installs the pinned v73 release
   (the downloaded zip must match the mandatory pinned sha256
-  `1a91f6f1…55e3e4` — override the URL with `DASH_TO_PANEL_EXTENSION_URL` and
-  the hash with a non-empty `DASH_TO_PANEL_EXTENSION_SHA256`; an empty hash
+  `1a91f6f1…55e3e4` — override the URL with `CFG_DASH_TO_PANEL_EXTENSION_URL` and
+  the hash with a non-empty `CFG_DASH_TO_PANEL_EXTENSION_SHA256`; an empty hash
   fails closed) and configures an isolated bottom panel on each monitor. Reconfigure with
   `bash install.sh --reconfigure dash_to_panel` to restore the bottom default
   and clear per-monitor position overrides. A failed download returns an error
@@ -545,17 +574,17 @@ or none, and **Enter** installs the selection. Components:
 | `screenshot_always_new_area` | Always draw a new screenshot selection area instead of moving the previous box | on |
 | `rtc` | Local-time RTC (dual-boot clock fix) | on |
 | `clock_calendar` | Clock and calendar display | on |
-| `hide_notification_banners` | Hide desktop notification banners (Do Not Disturb; skip with `HIDE_NOTIFICATION_BANNERS=off`) | on |
-| `disable_auto_lock` | Disable screen auto-lock (skip with `DISABLE_AUTO_LOCK=off`) | on |
+| `hide_notification_banners` | Hide desktop notification banners (Do Not Disturb; skip with `CFG_HIDE_NOTIFICATION_BANNERS=off`) | on |
+| `disable_auto_lock` | Disable screen auto-lock (skip with `CFG_DISABLE_AUTO_LOCK=off`) | on |
 | `session_restart` | Restart and power off without returning to the login screen | on |
-| `passwordless_keyring` | Prompt-free login keyring (skip with `PASSWORDLESS_KEYRING=off`) | on |
-| `dark_mode` | Color scheme and themes (override with `DESKTOP_COLOR_SCHEME`) | on |
+| `passwordless_keyring` | Prompt-free login keyring (skip with `CFG_PASSWORDLESS_KEYRING=off`) | on |
+| `dark_mode` | Color scheme and themes (override with `CFG_DESKTOP_COLOR_SCHEME`) | on |
 | `mouse_accel` | Disable mouse acceleration | on |
 | `hide_hotplug_joysticks` | Hide Crosswind/test uinput from Xorg (NVIDIA lag) | on |
 | `desktop_stall_capture` | Log rare NVIDIA/input desktop stall episodes | on |
 | `seagate_mount` | Mount Seagate-labelled disks at desktop login | on |
-| `favorites` | Dock favorite apps (override with `FAVORITES_APPS`) | on |
-| `cursor_theme` | Purple cross cursor theme (override with `CURSOR_SOURCE_FILE`) | on |
+| `favorites` | Dock favorite apps (override with `CFG_FAVORITES_APPS`) | on |
+| `cursor_theme` | Purple cross cursor theme (override with `CFG_CURSOR_SOURCE_FILE`) | on |
 | `terminal_theme` | Terminal dark theme | on |
 | `display_refresh` | Display refresh rate / VRR | on |
 | `autostart_apps` | General autostart applications | on |

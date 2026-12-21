@@ -1,9 +1,9 @@
 //! `lcs-tools` — installer helpers for linux-configuration-setup.
 //!
 //! ```text
-//! CURRENT="['a']" lcs-tools append dash-to-panel@x
-//! CURRENT="['a']" lcs-tools remove dash-to-panel@x
-//! CURRENT="['a']" lcs-tools contains a
+//! CFG_CURRENT="['a']" lcs-tools append dash-to-panel@x
+//! CFG_CURRENT="['a']" lcs-tools remove dash-to-panel@x
+//! CFG_CURRENT="['a']" lcs-tools contains a
 //! lcs-tools patch-metadata metadata.json 46 9999
 //! lcs-tools extract-cursor input.cur output.png 32
 //! ```

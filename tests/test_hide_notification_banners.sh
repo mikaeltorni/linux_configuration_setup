@@ -2,7 +2,7 @@
 # test_hide_notification_banners.sh — Verify the hide_notification_banners component.
 #
 # Checks manifest registration, installation_configs/default.json default-on state,
-# default application (show-banners=false), HIDE_NOTIFICATION_BANNERS=off skip,
+# default application (show-banners=false), CFG_HIDE_NOTIFICATION_BANNERS=off skip,
 # invalid option rejection (status 2), live detection, and uninstall reset.
 
 set -euo pipefail
@@ -77,9 +77,9 @@ notif_row="$(printf '%s\n' "${ISC_COMPONENTS[@]}" | grep '^hide_notification_ban
 [[ "$notif_row" == *'|on|configure_hide_notification_banners|detect_hide_notification_banners|uninstall_hide_notification_banners' ]] \
   && pass "hide_notification_banners is a default-on component with detect/uninstall" \
   || fail "hide_notification_banners is a default-on component with detect/uninstall (got '$notif_row')"
-[[ "$notif_row" == *'HIDE_NOTIFICATION_BANNERS=off'* ]] \
-  && pass "hide_notification_banners label advertises HIDE_NOTIFICATION_BANNERS=off" \
-  || fail "hide_notification_banners label advertises HIDE_NOTIFICATION_BANNERS=off"
+[[ "$notif_row" == *'CFG_HIDE_NOTIFICATION_BANNERS=off'* ]] \
+  && pass "hide_notification_banners label advertises CFG_HIDE_NOTIFICATION_BANNERS=off" \
+  || fail "hide_notification_banners label advertises CFG_HIDE_NOTIFICATION_BANNERS=off"
 
 python3 - "$SCRIPT_DIR/installation_configs/default.json" <<'PY'
 import json
@@ -139,7 +139,7 @@ run_as_target() {
 # 1. Default (on) hides banners and detect succeeds.
 GSETTINGS_SHOW_BANNERS="true"
 GSETTINGS_CALLS=""
-unset HIDE_NOTIFICATION_BANNERS || true
+unset CFG_HIDE_NOTIFICATION_BANNERS || true
 configure_hide_notification_banners
 assert_eq "false" "$GSETTINGS_SHOW_BANNERS" "default configure sets show-banners to false"
 detect_hide_notification_banners && pass "detect succeeds when show-banners is false" || fail "detect succeeds when show-banners is false"
@@ -153,20 +153,20 @@ else
   pass "detect fails when show-banners is true"
 fi
 
-# 3. HIDE_NOTIFICATION_BANNERS=off skips writes.
+# 3. CFG_HIDE_NOTIFICATION_BANNERS=off skips writes.
 GSETTINGS_SHOW_BANNERS="true"
 GSETTINGS_CALLS=""
-HIDE_NOTIFICATION_BANNERS=off configure_hide_notification_banners
-assert_eq "" "$GSETTINGS_CALLS" "HIDE_NOTIFICATION_BANNERS=off performs no gsettings writes"
-assert_eq "true" "$GSETTINGS_SHOW_BANNERS" "HIDE_NOTIFICATION_BANNERS=off leaves show-banners untouched"
+CFG_HIDE_NOTIFICATION_BANNERS=off configure_hide_notification_banners
+assert_eq "" "$GSETTINGS_CALLS" "CFG_HIDE_NOTIFICATION_BANNERS=off performs no gsettings writes"
+assert_eq "true" "$GSETTINGS_SHOW_BANNERS" "CFG_HIDE_NOTIFICATION_BANNERS=off leaves show-banners untouched"
 
-# 4. Invalid HIDE_NOTIFICATION_BANNERS fails closed with status 2.
+# 4. Invalid CFG_HIDE_NOTIFICATION_BANNERS fails closed with status 2.
 GSETTINGS_SHOW_BANNERS="true"
 GSETTINGS_CALLS=""
 rc=0
-HIDE_NOTIFICATION_BANNERS=maybe configure_hide_notification_banners || rc=$?
-assert_eq "2" "$rc" "invalid HIDE_NOTIFICATION_BANNERS exits with status 2"
-assert_eq "" "$GSETTINGS_CALLS" "invalid HIDE_NOTIFICATION_BANNERS performs no gsettings writes"
+CFG_HIDE_NOTIFICATION_BANNERS=maybe configure_hide_notification_banners || rc=$?
+assert_eq "2" "$rc" "invalid CFG_HIDE_NOTIFICATION_BANNERS exits with status 2"
+assert_eq "" "$GSETTINGS_CALLS" "invalid CFG_HIDE_NOTIFICATION_BANNERS performs no gsettings writes"
 
 echo ""
 echo "Results: $PASS passed, $FAIL failed"

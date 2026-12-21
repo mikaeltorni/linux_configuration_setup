@@ -9,8 +9,8 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 if [[ "$operation" == install ]]; then
   archive="$tmp/ble.tar.xz"
-  if [[ -n "${KITTY_BLE_ARCHIVE:-}" ]]; then
-    cp "$KITTY_BLE_ARCHIVE" "$archive"
+  if [[ -n "${CFG_KITTY_BLE_ARCHIVE:-}" ]]; then
+    cp "$CFG_KITTY_BLE_ARCHIVE" "$archive"
   else
     curl --fail --location --silent --show-error --max-time 60 \
       'https://github.com/akinomyoga/ble.sh/releases/download/nightly/ble-nightly-20261031+1529427.tar.xz' -o "$archive"

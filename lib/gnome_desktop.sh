@@ -59,7 +59,7 @@ favorite_app_candidate_groups() {
   printf 'mode=%s\n' "${1:-all}" >&2
   local mode="${1:-all}" lib_dir install_sh status=0
   lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  for install_sh in "${LIS_INSTALL_SH:-}" \
+  for install_sh in "${CFG_LIS_INSTALL_SH:-}" \
                     "$lib_dir/../../linux_installations_setup/install.sh" \
                     "$HOME/projects/linux_installations_setup/install.sh"; do
     [ -n "$install_sh" ] && [ -f "$install_sh" ] || continue
@@ -107,7 +107,7 @@ configure_favorites() {
   local selected_program_favorites="${SELECTED_FAVORITE_APPS:-}"
   local managed_program_favorites="${MANAGED_FAVORITE_APPS:-}"
   local favorites_manual_override=0
-  [[ -n "${FAVORITES_APPS:-}" ]] && favorites_manual_override=1
+  [[ -n "${CFG_FAVORITES_APPS:-}" ]] && favorites_manual_override=1
   # The removed baseline favorite is always treated as managed so upgrades
   # unpin its stale entry while preserving unrelated user favorites.
   local managed_reconcile_ids
@@ -123,14 +123,14 @@ configure_favorites() {
   gnome_desktop_collect_selected_favorites "$selected_program_favorites" "$managed_program_favorites" FAVORITES
 
   # Allow the user to fully customize the dock favorites. The default offered is
-  # the installed-app list computed above (comma-joined); FAVORITES_APPS or an
+  # the installed-app list computed above (comma-joined); CFG_FAVORITES_APPS or an
   # interactive entry overrides it with a verbatim, comma/space-separated list of
   # .desktop ids.
   local default_csv
   default_csv="$(favorites_default_csv FAVORITES)"
 
   local resolved
-  resolved="$(resolve_user_value FAVORITES_APPS \
+  resolved="$(resolve_user_value CFG_FAVORITES_APPS \
     "  Dock favorite apps (comma-separated .desktop ids): " "$default_csv")"
 
   # Split on commas and whitespace, scoping IFS to just this read.

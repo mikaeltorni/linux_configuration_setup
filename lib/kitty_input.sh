@@ -35,29 +35,29 @@ _write_kitty_apostrophe_filter() {
 #   Inside tmux, modifier combinations, apostrophe, and every other key pass to
 #   the terminal application normally. Existing unconditional apostrophe
 #   actions are migrated so the effective behavior is deterministic. The
-#   KITTY_IGNORE_APOSTROPHE environment variable accepts on (default) or off;
+#   CFG_KITTY_IGNORE_APOSTROPHE environment variable accepts on (default) or off;
 #   off delegates to the same reversible uninstall path used by the component.
 #   Args: none. Returns: 0 after applying the requested state, 2 for an invalid
 #   environment value without changing the config.
 configure_kitty_apostrophe_filter() {
-  local requested_state="${KITTY_IGNORE_APOSTROPHE:-on}"
+  local requested_state="${CFG_KITTY_IGNORE_APOSTROPHE:-on}"
   case "$requested_state" in
     on)
       ;;
     off)
-      log "info" "KITTY_IGNORE_APOSTROPHE requested state: off"
+      log "info" "CFG_KITTY_IGNORE_APOSTROPHE requested state: off"
       uninstall_kitty_apostrophe_filter
       return
       ;;
     *)
-      msg "Invalid KITTY_IGNORE_APOSTROPHE value '$requested_state' (expected on or off)"
-      log "error" "Invalid KITTY_IGNORE_APOSTROPHE value: $requested_state"
+      msg "Invalid CFG_KITTY_IGNORE_APOSTROPHE value '$requested_state' (expected on or off)"
+      log "error" "Invalid CFG_KITTY_IGNORE_APOSTROPHE value: $requested_state"
       return 2
       ;;
   esac
 
   msg "Enabling Kitty apostrophe input filter"
-  log "info" "KITTY_IGNORE_APOSTROPHE requested state: on"
+  log "info" "CFG_KITTY_IGNORE_APOSTROPHE requested state: on"
   log "info" "Applying Kitty apostrophe filter outside tmux for $TARGET_USER"
   _write_kitty_apostrophe_filter on
 }

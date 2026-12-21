@@ -27,7 +27,7 @@ dfp_loop_dumps_once_over_threshold() {
   local tmp
   tmp="$(mktemp -d)"
   (
-    STALL_STATE_DIR="$tmp"
+    CFG_STALL_STATE_DIR="$tmp"
     STATE_DIR="$tmp"
     EPISODE_DIR="$tmp/episodes"
     LOG_FILE="$tmp/stall.log"
@@ -53,7 +53,7 @@ interceptor_hotplug_dumps() {
   local tmp
   tmp="$(mktemp -d)"
   (
-    STALL_STATE_DIR="$tmp"
+    CFG_STALL_STATE_DIR="$tmp"
     STATE_DIR="$tmp"
     EPISODE_DIR="$tmp/episodes"
     LOG_FILE="$tmp/stall.log"
@@ -71,7 +71,7 @@ interceptor_hotplug_dumps() {
 dump_now_writes_episode_file() {
   local tmp
   tmp="$(mktemp -d)"
-  STALL_STATE_DIR="$tmp" STATE_DIR="$tmp" EPISODE_DIR="$tmp/episodes" \
+  CFG_STALL_STATE_DIR="$tmp" STATE_DIR="$tmp" EPISODE_DIR="$tmp/episodes" \
     LOG_FILE="$tmp/stall.log" COOLDOWN_SEC=0 LAST_DUMP_EPOCH=0 \
     "$ROOT_DIR/scripts/desktop_stall_capture.sh" --dump-now "unit-test"
   local count

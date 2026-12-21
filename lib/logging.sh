@@ -3,7 +3,7 @@
 #
 # Components:
 #   - log(level, msg): Timestamped logging with levels (verbose/debug/info/warn/error)
-#   - _log_level_value(level): Internal level parser honoring LOG_LEVEL.
+#   - _log_level_value(level): Internal level parser honoring CFG_LOG_LEVEL.
 #   - _log_json_escape(text): Internal JSON string escaper for production logs.
 
 _LOG_LEVEL_VERBOSE=0
@@ -48,7 +48,7 @@ log() {
   local level="${1:-info}" msg="${*:2}"
   local threshold current_threshold timestamp level_upper
   threshold="$(_log_level_value "$level")"
-  current_threshold="$(_log_level_value "${LOG_LEVEL:-info}")"
+  current_threshold="$(_log_level_value "${CFG_LOG_LEVEL:-info}")"
   if (( threshold < current_threshold )); then return 0; fi
   level_upper="${level^^}"
   timestamp="$(date '+%Y-%m-%d %H:%M:%S')"

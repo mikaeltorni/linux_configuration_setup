@@ -198,7 +198,7 @@ fn kitty_defaults_remove(path: &Path) -> Result<String, String> {
 /// Parameters: source - unit template; dest - caller's temp file; root - physical checkout path.
 /// Returns: empty stdout or read/write error.
 fn render_unit(source: &Path, dest: &Path, root: &str) -> Result<String, String> {
-    let text = read_text(source)?.replace("@LCS_SCRIPT_DIR@", root);
+    let text = read_text(source)?.replace("@CFG_SCRIPT_DIR@", root);
     fs::write(dest, text).map_err(|error| error.to_string())?;
     Ok(String::new())
 }

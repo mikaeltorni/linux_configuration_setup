@@ -17,7 +17,7 @@ if [[ ! -s "$scratch/display" ]]; then cat "$scratch/xvfb.log" >&2; exit 1; fi
 
 env -i PATH="$PATH" USER="$(id -un)" HOME="$scratch/home" DISPLAY=":$(cat "$scratch/display")" \
   XDG_RUNTIME_DIR="$scratch/runtime" XDG_DATA_HOME="$scratch/data" XDG_CONFIG_HOME="$scratch/config" \
-  XDG_SESSION_TYPE=x11 LIBGL_ALWAYS_SOFTWARE=1 LCS_BIN="${LCS_BIN:-}" dbus-run-session -- bash -s -- "$repo" "$scratch" <<'SESSION'
+  XDG_SESSION_TYPE=x11 LIBGL_ALWAYS_SOFTWARE=1 CFG_BIN="${CFG_BIN:-}" dbus-run-session -- bash -s -- "$repo" "$scratch" <<'SESSION'
 set -euo pipefail
 repo="$1"
 scratch="$2"

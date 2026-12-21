@@ -25,7 +25,7 @@ printf '%s\n' "$*" >> "$HOME/owner-actions"
 SH
 export HOME="$scratch/home" TARGET_HOME_OVERRIDE="$scratch/home" PATH="$scratch/bin:/usr/bin:/bin"
 export ISC_LOG_DIR="$scratch/log" INSTALLER_NO_REBOOT=1
-unset ACTIVE_MONITOR_PLACEMENT_DIR ISC_COMPONENT_LIB_DIR ISC_FUNCTIONS_DIR
+unset CFG_ACTIVE_MONITOR_PLACEMENT_DIR ISC_COMPONENT_LIB_DIR ISC_FUNCTIONS_DIR
 install="$scratch/config-owner/install.sh"
 # Copy the code under test to keep the fixture identical before and after edits.
 cp "$root"/lib/{active_monitor,lifecycle}.sh "$scratch/config-owner/lib/"

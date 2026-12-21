@@ -39,6 +39,9 @@ configure_desktop_stall_capture() {
   run_as_target install -d -m 0755 "$libexec_dir" || return 1
   run_as_target install -d -m 0755 "$unit_dir" || return 1
   run_as_target install -m 0755 "$helper_src" "$helper_dest" || return 1
+  # The unit exports CFG_SCRIPT_DIR into the user's systemd environment; say so
+  # when the variable already exists on this system before the unit is written.
+  notice_existing_env_var CFG_SCRIPT_DIR "$unit_dest"
   tmp_unit="$(mktemp)"
   "$(lcs_desktop_tools_program)" render-unit "$unit_src" "$tmp_unit" "$SCRIPT_DIR" || { rm -f "$tmp_unit"; return 1; }
   run_as_target install -m 0644 "$tmp_unit" "$unit_dest" || { rm -f "$tmp_unit"; return 1; }

@@ -11,7 +11,7 @@ trap 'rm -f "$stderr_file"' EXIT
 
 (
   source "$ROOT_DIR/lib/logging.sh"
-  LOG_LEVEL=debug
+  CFG_LOG_LEVEL=debug
   log "debug" 'debug "message"'
   INSTALLER_PRODUCTION=1 log "info" 'json "message"'
 ) 2>"$stderr_file"

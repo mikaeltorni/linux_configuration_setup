@@ -5,7 +5,7 @@ set -euo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/logging.sh"
 
-label_dir="${SEAGATE_LABEL_DIR:-/dev/disk/by-label}"
+label_dir="${CFG_SEAGATE_LABEL_DIR:-/dev/disk/by-label}"
 found=0
 failed=0
 for label_path in "$label_dir"/Seagate*; do

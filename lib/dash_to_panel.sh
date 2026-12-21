@@ -9,21 +9,21 @@ source "$(dirname "${BASH_SOURCE[0]}")/desktop_tools.sh"
 # enablement so a GNOME crash kill-switch cannot leave the panel off after
 # reboot. Provides detect/uninstall for the component lifecycle.
 
-D2P_EXT_ID="${DASH_TO_PANEL_EXTENSION_ID:-dash-to-panel@jderose9.github.com}"
+D2P_EXT_ID="${CFG_DASH_TO_PANEL_EXTENSION_ID:-dash-to-panel@jderose9.github.com}"
 # Pinned defaults as plain constants. Pair rule (fail closed, see
-# d2p_download_install): a DASH_TO_PANEL_EXTENSION_URL that is set and differs
-# from the pinned default requires a matching DASH_TO_PANEL_EXTENSION_SHA256
+# d2p_download_install): a CFG_DASH_TO_PANEL_EXTENSION_URL that is set and differs
+# from the pinned default requires a matching CFG_DASH_TO_PANEL_EXTENSION_SHA256
 # override too; a lone URL override is refused before any download.
 DASH_TO_PANEL_DEFAULT_EXTENSION_URL="https://github.com/home-sweet-gnome/dash-to-panel/releases/download/v73/dash-to-panel%40jderose9.github.com_v73.zip"
 DASH_TO_PANEL_DEFAULT_EXTENSION_SHA256="1a91f6f1952821b8cb66b745f5633bd8c1d04e3fa6fb4787af2fba7dfb55e3e4"
-D2P_EXT_URL="${DASH_TO_PANEL_EXTENSION_URL:-$DASH_TO_PANEL_DEFAULT_EXTENSION_URL}"
+D2P_EXT_URL="${CFG_DASH_TO_PANEL_EXTENSION_URL:-$DASH_TO_PANEL_DEFAULT_EXTENSION_URL}"
 # Mandatory sha256 pin for the v73 release archive downloaded from the official
-# home-sweet-gnome/dash-to-panel GitHub release. DASH_TO_PANEL_EXTENSION_URL may
+# home-sweet-gnome/dash-to-panel GitHub release. CFG_DASH_TO_PANEL_EXTENSION_URL may
 # be overridden, but the archive is always hash-verified: override
-# DASH_TO_PANEL_EXTENSION_SHA256 only with another non-empty hash that matches
+# CFG_DASH_TO_PANEL_EXTENSION_SHA256 only with another non-empty hash that matches
 # the overridden URL. An empty value fails closed and aborts the install before
 # anything is downloaded.
-D2P_EXT_SHA256="${DASH_TO_PANEL_EXTENSION_SHA256-$DASH_TO_PANEL_DEFAULT_EXTENSION_SHA256}"
+D2P_EXT_SHA256="${CFG_DASH_TO_PANEL_EXTENSION_SHA256-$DASH_TO_PANEL_DEFAULT_EXTENSION_SHA256}"
 
 d2p_ext_dir() { printf '%s\n' "$TARGET_HOME/.local/share/gnome-shell/extensions/$D2P_EXT_ID"; }
 
@@ -68,16 +68,16 @@ d2p_download_install() {
   ext_dir="$(d2p_ext_dir)"
   # Fail closed: an empty pinned hash never installs an unverified archive.
   if [ -z "$D2P_EXT_SHA256" ]; then
-    msg "DASH_TO_PANEL_EXTENSION_SHA256 is empty — refusing to install an unverified Dash-to-Panel archive"
+    msg "CFG_DASH_TO_PANEL_EXTENSION_SHA256 is empty — refusing to install an unverified Dash-to-Panel archive"
     return 1
   fi
   # Pair rule (fail closed): a URL override that differs from the pinned default
-  # must come with a matching DASH_TO_PANEL_EXTENSION_SHA256 override. A lone
+  # must come with a matching CFG_DASH_TO_PANEL_EXTENSION_SHA256 override. A lone
   # URL override (sha256 still at the default pin) is refused before any
   # download, so a redirected URL can never ride on the default payload pin.
   if [ "$D2P_EXT_URL" != "$DASH_TO_PANEL_DEFAULT_EXTENSION_URL" ] \
     && [ "$D2P_EXT_SHA256" = "$DASH_TO_PANEL_DEFAULT_EXTENSION_SHA256" ]; then
-    msg "DASH_TO_PANEL_EXTENSION_URL is overridden to $D2P_EXT_URL but DASH_TO_PANEL_EXTENSION_SHA256 is not set to a matching override — refusing to download an unverified Dash-to-Panel archive"
+    msg "CFG_DASH_TO_PANEL_EXTENSION_URL is overridden to $D2P_EXT_URL but CFG_DASH_TO_PANEL_EXTENSION_SHA256 is not set to a matching override — refusing to download an unverified Dash-to-Panel archive"
     return 1
   fi
   apt_install curl unzip
@@ -131,26 +131,26 @@ d2p_download_install() {
 
 # due_write_disable_user_extensions — write
 # `gsettings set org.gnome.shell disable-user-extensions false` for the target
-# user, honoring the DISABLE_USER_EXTENSIONS installer env option: on (the
+# user, honoring the CFG_DISABLE_USER_EXTENSIONS installer env option: on (the
 # default when unset) performs the write; off skips the write with a log line;
 # any other value is rejected and nothing is written.
 # Parameters: none.
-# Returns: 0 when the write ran or was skipped; 2 when DISABLE_USER_EXTENSIONS
+# Returns: 0 when the write ran or was skipped; 2 when CFG_DISABLE_USER_EXTENSIONS
 #   has an invalid value; otherwise the gsettings exit status.
 due_write_disable_user_extensions() {
-  local requested_state="${DISABLE_USER_EXTENSIONS:-on}"
+  local requested_state="${CFG_DISABLE_USER_EXTENSIONS:-on}"
   case "$requested_state" in
     on)
       run_as_target gsettings set org.gnome.shell disable-user-extensions false
       ;;
     off)
-      log "info" "DISABLE_USER_EXTENSIONS=off: skipping org.gnome.shell disable-user-extensions=false write"
-      msg "Keeping org.gnome.shell disable-user-extensions unchanged (DISABLE_USER_EXTENSIONS=off)"
+      log "info" "CFG_DISABLE_USER_EXTENSIONS=off: skipping org.gnome.shell disable-user-extensions=false write"
+      msg "Keeping org.gnome.shell disable-user-extensions unchanged (CFG_DISABLE_USER_EXTENSIONS=off)"
       return 0
       ;;
     *)
-      msg "Invalid DISABLE_USER_EXTENSIONS value '$requested_state' (expected on or off)"
-      log "error" "Invalid DISABLE_USER_EXTENSIONS value: $requested_state"
+      msg "Invalid CFG_DISABLE_USER_EXTENSIONS value '$requested_state' (expected on or off)"
+      log "error" "Invalid CFG_DISABLE_USER_EXTENSIONS value: $requested_state"
       return 2
       ;;
   esac
@@ -160,7 +160,7 @@ due_write_disable_user_extensions() {
 # Parameters: $1 - live to confirm activation on the running Shell, or omitted
 #   when preparing the next graphical login.
 # Returns: zero when the panel is requested, nonzero if writing settings fails,
-#   2 when DISABLE_USER_EXTENSIONS has an invalid value.
+#   2 when CFG_DISABLE_USER_EXTENSIONS has an invalid value.
 d2p_reapply_enabled_state() {
   printf 'mode=%s\n' "${1:-login}" >&2
   local mode="${1:-login}" status=0 rc=0
@@ -226,7 +226,7 @@ d2p_reapply_unit_path() {
 
 # d2p_install_login_reapply — Install and enable the graphical-login oneshot that
 #   calls d2p_reapply_enabled_state. Substitutes the installing checkout into the
-#   unit Environment=LCS_SCRIPT_DIR so the helper can source this library later.
+#   unit Environment=CFG_SCRIPT_DIR so the helper can source this library later.
 #   Args: none. Returns: 0 on success, 1 when the helper/unit cannot be installed
 #   or the user unit cannot be enabled.
 # Parameters: none; installer globals identify source and target.
@@ -248,6 +248,9 @@ d2p_install_login_reapply() {
   run_as_target install -d -m 0755 "$libexec_dir" || return 1
   run_as_target install -d -m 0755 "$unit_dir" || return 1
   run_as_target install -m 0755 "$helper_src" "$helper_dest" || return 1
+  # The unit exports CFG_SCRIPT_DIR into the user's systemd environment; say so
+  # when the variable already exists on this system before the unit is written.
+  notice_existing_env_var CFG_SCRIPT_DIR "$unit_dest"
   tmp_unit="$(mktemp)"
   "$(lcs_desktop_tools_program)" render-unit "$unit_src" "$tmp_unit" "$SCRIPT_DIR" || { rm -f "$tmp_unit"; return 1; }
   run_as_target install -m 0644 "$tmp_unit" "$unit_dest" || { rm -f "$tmp_unit"; return 1; }

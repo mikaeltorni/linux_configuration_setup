@@ -5,7 +5,7 @@
 #   - configure_rtc(): Set RTC to local time via timedatectl.
 #   - configure_clock_calendar(): Enable weekday + week numbers in GNOME clock/calendar.
 #   - configure_disable_auto_lock(): Disable screen auto-lock (idle-delay=0, lock-enabled=false);
-#     skippable with DISABLE_AUTO_LOCK=off.
+#     skippable with CFG_DISABLE_AUTO_LOCK=off.
 #   - configure_session_restart(): Start Restart/Power Off immediately instead of
 #     returning to the login screen.
 #   - configure_dark_mode(): Configure the desktop color scheme (dark/light) and GTK/icon/user themes.
@@ -48,25 +48,25 @@ configure_clock_calendar() {
 
 # configure_hide_notification_banners — Hide GNOME desktop notification banners
 #   (Do Not Disturb). Runs as the default-on `hide_notification_banners`
-#   component and can be skipped explicitly with HIDE_NOTIFICATION_BANNERS=off
+#   component and can be skipped explicitly with CFG_HIDE_NOTIFICATION_BANNERS=off
 #   (default on; any other value is rejected with status 2 and changes nothing).
 # Parameters: none.
 # Returns: 0 when applied or explicitly skipped, 2 on an invalid option value.
 configure_hide_notification_banners() {
   printf 'parameters=none\n' >&2
-  local requested_state="${HIDE_NOTIFICATION_BANNERS:-on}"
+  local requested_state="${CFG_HIDE_NOTIFICATION_BANNERS:-on}"
   case "$requested_state" in
     on)
       ;;
     off)
-      msg "Keeping desktop notification banners enabled (HIDE_NOTIFICATION_BANNERS=off)"
-      log "info" "HIDE_NOTIFICATION_BANNERS requested state: off — leaving notification banner key untouched"
+      msg "Keeping desktop notification banners enabled (CFG_HIDE_NOTIFICATION_BANNERS=off)"
+      log "info" "CFG_HIDE_NOTIFICATION_BANNERS requested state: off — leaving notification banner key untouched"
       printf '0\n' >&2
       return 0
       ;;
     *)
-      msg "Invalid HIDE_NOTIFICATION_BANNERS value '$requested_state' (expected on or off)"
-      log "error" "Invalid HIDE_NOTIFICATION_BANNERS value: $requested_state"
+      msg "Invalid CFG_HIDE_NOTIFICATION_BANNERS value '$requested_state' (expected on or off)"
+      log "error" "Invalid CFG_HIDE_NOTIFICATION_BANNERS value: $requested_state"
       printf '2\n' >&2
       return 2
       ;;
@@ -82,23 +82,23 @@ configure_hide_notification_banners() {
 # configure_disable_auto_lock — Disable screen auto-lock and idle activation.
 #   This is a security-weakening option: it runs as the default-on
 #   `disable_auto_lock` installer component and can be skipped explicitly with
-#   DISABLE_AUTO_LOCK=off (default on; any other value is rejected and changes
+#   CFG_DISABLE_AUTO_LOCK=off (default on; any other value is rejected and changes
 #   nothing). Skipping keeps GNOME's stock lock/idle behavior.
 #   Args: none. Returns: 0 when applied or explicitly skipped, 2 on an invalid
-#     DISABLE_AUTO_LOCK value (each gsettings write is best-effort).
+#     CFG_DISABLE_AUTO_LOCK value (each gsettings write is best-effort).
 configure_disable_auto_lock() {
-  local requested_state="${DISABLE_AUTO_LOCK:-on}"
+  local requested_state="${CFG_DISABLE_AUTO_LOCK:-on}"
   case "$requested_state" in
     on)
       ;;
     off)
-      msg "Keeping screen auto-lock enabled (DISABLE_AUTO_LOCK=off)"
-      log "info" "DISABLE_AUTO_LOCK requested state: off — leaving lock/idle keys untouched"
+      msg "Keeping screen auto-lock enabled (CFG_DISABLE_AUTO_LOCK=off)"
+      log "info" "CFG_DISABLE_AUTO_LOCK requested state: off — leaving lock/idle keys untouched"
       return 0
       ;;
     *)
-      msg "Invalid DISABLE_AUTO_LOCK value '$requested_state' (expected on or off)"
-      log "error" "Invalid DISABLE_AUTO_LOCK value: $requested_state"
+      msg "Invalid CFG_DISABLE_AUTO_LOCK value '$requested_state' (expected on or off)"
+      log "error" "Invalid CFG_DISABLE_AUTO_LOCK value: $requested_state"
       return 2
       ;;
   esac
@@ -117,10 +117,10 @@ SESSION_RESTART_DROPIN_NAME="50-immediate-session-restart.conf"
 _SESSION_RESTART_CONFIG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../configs" && pwd)"
 
 # session_restart_dropin_dest — Absolute path of the installed logind drop-in.
-#   SESSION_RESTART_DROPIN_DEST overrides it in tests. Args: none.
+#   CFG_SESSION_RESTART_DROPIN_DEST overrides it in tests. Args: none.
 #   Returns: 0 and prints the path.
 session_restart_dropin_dest() {
-  printf '%s\n' "${SESSION_RESTART_DROPIN_DEST:-/etc/systemd/logind.conf.d/$SESSION_RESTART_DROPIN_NAME}"
+  printf '%s\n' "${CFG_SESSION_RESTART_DROPIN_DEST:-/etc/systemd/logind.conf.d/$SESSION_RESTART_DROPIN_NAME}"
 }
 
 # session_restart_asset — Shipped logind drop-in inside this checkout.
@@ -169,8 +169,8 @@ configure_session_restart() {
 # ── Dark mode configuration ──────────────────────────────────────────────────
 
 # configure_dark_mode — Configure the desktop color scheme and themes.
-#   Customizable: DESKTOP_COLOR_SCHEME (or an interactive entry) chooses
-#   "dark" (default) or "light"; DESKTOP_GTK_THEME / DESKTOP_ICON_THEME are
+#   Customizable: CFG_DESKTOP_COLOR_SCHEME (or an interactive entry) chooses
+#   "dark" (default) or "light"; CFG_DESKTOP_GTK_THEME / CFG_DESKTOP_ICON_THEME are
 #   optional env-only overrides of the GTK and icon theme names. Sets the GNOME
 #   color-scheme, GTK theme, icon theme, and the user-theme extension to match.
 #   Args: none. Returns: 0 (each gsettings write is best-effort).
@@ -178,7 +178,7 @@ configure_dark_mode() {
   msg "Configuring desktop color scheme and themes"
 
   local mode
-  mode="$(resolve_user_value DESKTOP_COLOR_SCHEME \
+  mode="$(resolve_user_value CFG_DESKTOP_COLOR_SCHEME \
     "  Color scheme (dark/light): " "dark")"
   mode="$(printf '%s' "$mode" | tr '[:upper:]' '[:lower:]')"
 
@@ -195,8 +195,8 @@ configure_dark_mode() {
   fi
 
   # Optional explicit theme overrides (env-only; no extra prompts).
-  gtk_theme="${DESKTOP_GTK_THEME:-$gtk_theme}"
-  icon_theme="${DESKTOP_ICON_THEME:-$icon_theme}"
+  gtk_theme="${CFG_DESKTOP_GTK_THEME:-$gtk_theme}"
+  icon_theme="${CFG_DESKTOP_ICON_THEME:-$icon_theme}"
 
   msg "  Applying $mode color scheme (GTK: $gtk_theme, icons: $icon_theme)"
   user_gsettings set org.gnome.desktop.interface color-scheme "'$color_scheme'" || true

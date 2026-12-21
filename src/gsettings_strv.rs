@@ -111,7 +111,7 @@ pub fn format_strv(values: &[String]) -> String {
     format!("[{}]", parts.join(", "))
 }
 
-/// CLI entry: `append|remove|contains <value>` reading `CURRENT`.
+/// CLI entry: `append|remove|contains <value>` reading `CFG_CURRENT`.
 ///
 /// # Returns
 /// `0` after printing the serialized array (`append`/`remove`) or when
@@ -124,7 +124,7 @@ pub fn run(args: &[String]) -> i32 {
     }
     let action = &args[0];
     let value = &args[1];
-    let current = env::var("CURRENT").unwrap_or_default();
+    let current = env::var("CFG_CURRENT").unwrap_or_default();
     logging::info(format!("lcs-tools {action} value={value}"));
     if action == "contains" {
         return i32::from(!contains_strv(Some(&current), value));

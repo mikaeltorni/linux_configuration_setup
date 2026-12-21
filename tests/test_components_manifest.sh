@@ -94,7 +94,7 @@ kitty_apostrophe_row="$(printf '%s\n' "${ISC_COMPONENTS[@]}" | grep '^kitty_igno
   printf 'FAIL: kitty_ignore_apostrophe should be independently selectable and default on\n' >&2
   exit 1
 }
-[[ "$kitty_apostrophe_row" == *'KITTY_IGNORE_APOSTROPHE=on/off'* ]] || {
+[[ "$kitty_apostrophe_row" == *'CFG_KITTY_IGNORE_APOSTROPHE=on/off'* ]] || {
   printf 'FAIL: kitty_ignore_apostrophe should advertise its environment switch\n' >&2
   exit 1
 }

@@ -16,7 +16,7 @@ test -x "$HELPER"
 test -x "$ACTIVATOR"
 test -f "$UNIT"
 test -f "$UNLOCK_DROPIN"
-rg -q 'passwordless_keyring\|Prompt-free login keyring \(skip with PASSWORDLESS_KEYRING=off\)\|on\|configure_passwordless_keyring' \
+rg -q 'passwordless_keyring\|Prompt-free login keyring \(skip with CFG_PASSWORDLESS_KEYRING=off\)\|on\|configure_passwordless_keyring' \
   "$ROOT_DIR/installer/components.sh"
 rg -q 'source "\$SCRIPT_DIR/lib/keyring.sh"' "$ROOT_DIR/install.sh"
 rg -q 'gnome-keyring-daemon --login' "$ROOT_DIR/lib/keyring.sh"
@@ -25,7 +25,7 @@ rg -q 'source "\$script_dir/logging.sh"' "$ACTIVATOR"
 rg -q 'dbus-run-session' "$ROOT_DIR/lib/keyring.sh"
 rg -q 'build_lcs_tools.sh.*--bin keyring-snapshot' "$ROOT_DIR/lib/keyring.sh" "$ROOT_DIR/lib/keyring_helpers.sh"
 # The container fallback builder image is pinned to an explicit Rust version.
-rg -q 'RUST_IMAGE="\$\{LCS_RUST_IMAGE:-rust:1\.99\.1-bookworm\}"' "$ROOT_DIR/scripts/build_lcs_tools.sh"
+rg -q 'RUST_IMAGE="\$\{CFG_RUST_IMAGE:-rust:1\.99\.1-bookworm\}"' "$ROOT_DIR/scripts/build_lcs_tools.sh"
 if rg -q 'rust:1-bookworm' "$ROOT_DIR/scripts/build_lcs_tools.sh"; then
   echo "build_lcs_tools.sh still references the floating rust:1-bookworm image" >&2
   exit 1
