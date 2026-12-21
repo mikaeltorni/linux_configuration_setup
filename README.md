@@ -654,9 +654,11 @@ to `~/.bashrc`. New interactive Bash sessions in Kitty use it to highlight
 commands, builtins, errors and shell syntax. Commands such as `cd` and `sudo`
 appear cyan; delimiters such as `&&`, `|`, and redirections appear orange.
 Bash resolves available command names from its environment rather than a fixed
-list. Plain words that merely match an existing file or directory (for example
-the word `projects` while typing a sentence) are not styled as path links, so
-only commands and operators are colored. Highlighting applies while editing the
+list. Only real paths are styled as path links: a word containing a path
+separator (for example `cd /home/mk/projects/mt_stack`) keeps the directory
+face, while a bare word that merely matches an existing file or directory (for
+example the word `projects` while typing a sentence) stays plain. Highlighting
+applies while editing the
 command line, not to program output; other shells and remote machines have
 their own configuration. Automatic
 inline suggestions are disabled; Tab completion remains available. ble.sh
