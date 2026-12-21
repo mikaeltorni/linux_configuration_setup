@@ -30,6 +30,7 @@ ISC_COMPONENTS=(
   "rtc|Local-time RTC (dual-boot clock fix)|on|configure_rtc|detect_rtc|uninstall_rtc"
   "clock_calendar|Clock and calendar display|on|configure_clock_calendar|detect_clock_calendar|uninstall_clock_calendar"
   "hide_notification_banners|Hide only the screenshot-done notification (other banners such as USB safe-to-remove stay; skip with CFG_HIDE_NOTIFICATION_BANNERS=off)|on|configure_hide_notification_banners|detect_hide_notification_banners|uninstall_hide_notification_banners"
+  "new_window_focus|Keep keyboard focus on the current app when new windows open|on|configure_new_window_focus|detect_new_window_focus|uninstall_new_window_focus"
   "disable_auto_lock|Disable screen auto-lock (skip with CFG_DISABLE_AUTO_LOCK=off)|on|configure_disable_auto_lock|detect_disable_auto_lock|uninstall_disable_auto_lock"
   "session_restart|Restart and power off without returning to the login screen|on|configure_session_restart|detect_session_restart|uninstall_session_restart"
   "passwordless_keyring|Prompt-free login keyring (skip with CFG_PASSWORDLESS_KEYRING=off)|on|configure_passwordless_keyring|detect_passwordless_keyring"

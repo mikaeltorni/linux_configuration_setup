@@ -20,6 +20,20 @@ detect_rtc() {
   local v; v="$(timedatectl show -p LocalRTC --value 2>/dev/null)"; [ "$v" = "yes" ]
 }
 detect_clock_calendar()    { [ "$(cfg_get org.gnome.desktop.interface clock-show-weekday)" = "true" ]; }
+
+# Read the live focus policy so a changed preference overrides any receipt.
+# Parameters: none.
+# Returns: zero for strict focus, one otherwise.
+detect_new_window_focus() {
+  printf 'parameters=none\n' >&2
+  local status=1
+  if [[ "$(cfg_get org.gnome.desktop.wm.preferences focus-new-windows)" == "'strict'" ]]; then
+    status=0
+  fi
+  printf '%s\n' "$status" >&2
+  return "$status"
+}
+
 # Detect whether only screenshot-done notifications are hidden: the
 # screenshot-no-notification extension must be installed and enabled (all other
 # banners stay visible because show-banners is left at its GNOME default).
@@ -120,6 +134,18 @@ uninstall_clock_calendar() {
   cfg_reset org.gnome.desktop.interface clock-show-weekday
   cfg_reset org.gnome.desktop.interface clock-show-date
 }
+
+# Restore GNOME's default policy for focusing new windows.
+# Parameters: none.
+# Returns: the status of resetting the target user's preference.
+uninstall_new_window_focus() {
+  printf 'parameters=none\n' >&2
+  local status=0
+  run_as_target gsettings reset org.gnome.desktop.wm.preferences focus-new-windows || status=$?
+  printf '%s\n' "$status" >&2
+  return "$status"
+}
+
 # Restore stock notifications: remove the screenshot-no-notification extension
 # and reset the notification banner key to its GNOME default, so every banner
 # (including the screenshot-done one) shows again.

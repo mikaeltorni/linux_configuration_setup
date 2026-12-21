@@ -4,6 +4,7 @@
 # Components:
 #   - configure_rtc(): Set RTC to local time via timedatectl.
 #   - configure_clock_calendar(): Enable weekday + week numbers in GNOME clock/calendar.
+#   - configure_new_window_focus(): Keep keyboard focus when new windows open.
 #   - configure_disable_auto_lock(): Disable screen auto-lock (idle-delay=0, lock-enabled=false);
 #     skippable with CFG_DISABLE_AUTO_LOCK=off.
 #   - configure_session_restart(): Start Restart/Power Off immediately instead of
@@ -42,6 +43,18 @@ configure_clock_calendar() {
   msg "Enabling weekday + week numbers in GNOME clock/calendar"
   user_gsettings_set_if_key_exists org.gnome.desktop.interface clock-show-weekday true
   user_gsettings_set_if_key_exists org.gnome.desktop.calendar show-weekdate true
+}
+
+# Ask Mutter to leave focus with the current app when a new window appears.
+# Parameters: none.
+# Returns: zero if the target desktop reports strict focus after the write.
+configure_new_window_focus() {
+  printf 'parameters=none\n' >&2
+  local status=0
+  run_as_target gsettings set org.gnome.desktop.wm.preferences focus-new-windows strict &&
+    detect_new_window_focus || status=$?
+  printf '%s\n' "$status" >&2
+  return "$status"
 }
 
 # ── Notification banners configuration ───────────────────────────────────────
