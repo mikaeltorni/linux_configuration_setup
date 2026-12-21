@@ -149,7 +149,7 @@ variables (`PATH`, `HOME`, `XDG_*`, …).
 | `CFG_FAVORITES_APPS` | Comma/space-separated `.desktop` ids for the dock; full manual override | _(installed apps)_ | `lib/gnome_desktop.sh` (via `resolve_user_value`) |
 | `CFG_LIS_INSTALL_SH` | Installer used to read favorite metadata when the package checkout has a different location | _(sibling Linux Installations Setup checkout)_ | `lib/gnome_desktop.sh` |
 | `CFG_KITTY_IGNORE_APOSTROPHE` | `on` consumes unmodified apostrophes outside tmux; `off` removes the filter | `on` | `lib/kitty_input.sh` |
-| `CFG_HIDE_NOTIFICATION_BANNERS` | `on` hides GNOME notification banners (Do Not Disturb); `off` keeps stock banners | `on` | `lib/system_config.sh` |
+| `CFG_HIDE_NOTIFICATION_BANNERS` | `on` hides only the screenshot-done notification and keeps all other banners visible; `off` keeps stock notifications | `on` | `lib/system_config.sh`, `lib/screenshot_no_notification.sh` |
 | `CFG_DISABLE_AUTO_LOCK` | `on` disables screen auto-lock/idle activation; `off` keeps stock lock behavior | `on` | `lib/system_config.sh` |
 | `CFG_DISABLE_USER_EXTENSIONS` | `on` writes `disable-user-extensions=false`; `off` skips the write | `on` | `lib/active_monitor.sh` |
 | `CFG_PASSWORDLESS_KEYRING` | `on` migrates the login keyring to prompt-free; `off` keeps it password-protected | `on` | `lib/keyring.sh`, `lib/keyring_helpers.sh` |
@@ -215,7 +215,7 @@ CFG_KITTY_IGNORE_APOSTROPHE=on bash install.sh --select kitty_ignore_apostrophe
 | `org.gnome.desktop.interface` | `cursor-theme`, `cursor-size` | Purple Cross theme, 48 px | `cursor_theme` |
 | `org.gnome.desktop.interface` | `clock-show-weekday`, `clock-show-date` | `true` | `clock_calendar` |
 | `org.gnome.desktop.calendar` | `show-weekdate` | `true` | `clock_calendar` |
-| `org.gnome.desktop.notifications` | `show-banners` | `false` when `CFG_HIDE_NOTIFICATION_BANNERS=on` | `hide_notification_banners` |
+| `org.gnome.desktop.notifications` | `show-banners` | reset to the GNOME default (`true`) when `CFG_HIDE_NOTIFICATION_BANNERS=on`, so non-screenshot banners (e.g. USB safe-to-remove) stay visible | `hide_notification_banners` |
 | `org.gnome.desktop.screensaver` | `lock-enabled`, `idle-activation-enabled` | `false` when `CFG_DISABLE_AUTO_LOCK=on` | `disable_auto_lock` |
 | `org.gnome.desktop.session` | `idle-delay` | `uint32 0` when auto-lock off; `IDL_MINUTES*60` otherwise | `disable_auto_lock` / `idle_timeout` |
 | `org.gnome.desktop.peripherals.mouse` / `.touchpad` | `accel-profile`, `speed` | `'flat'`, `0.0` | `mouse_accel` |
@@ -316,6 +316,23 @@ bash install.sh --select screenshot_always_new_area
 
 Run `bash install.sh --uninstall screenshot_always_new_area` to remove the
 extension and restore GNOME Shell's default move/resize area selector behavior.
+
+## Only screenshot notifications are hidden (`hide_notification_banners`)
+
+The default-on `hide_notification_banners` component suppresses only the
+GNOME "Screenshot captured" banner. It installs the
+`screenshot-no-notification@local` GNOME Shell 46 extension, which listens
+for `Main.screenshotUI`'s `screenshot-taken` signal and withdraws just that
+screenshot notification source — every other banner (USB "safe to
+disconnect", apps, system messages) keeps showing. To undo an older global
+Do-Not-Disturb setup, the component also resets
+`org.gnome.desktop.notifications show-banners` to the GNOME default (`true`).
+
+```bash
+bash install.sh --select hide_notification_banners          # hide only screenshot notifications
+CFG_HIDE_NOTIFICATION_BANNERS=off bash install.sh --select hide_notification_banners  # keep stock behavior
+bash install.sh --uninstall hide_notification_banners           # restore all notifications
+```
 
 ## Persistent X11 login (`x11_session`)
 
@@ -574,7 +591,7 @@ or none, and **Enter** installs the selection. Components:
 | `screenshot_always_new_area` | Always draw a new screenshot selection area instead of moving the previous box | on |
 | `rtc` | Local-time RTC (dual-boot clock fix) | on |
 | `clock_calendar` | Clock and calendar display | on |
-| `hide_notification_banners` | Hide desktop notification banners (Do Not Disturb; skip with `CFG_HIDE_NOTIFICATION_BANNERS=off`) | on |
+| `hide_notification_banners` | Hide only the screenshot-done notification (other banners such as USB safe-to-remove stay; skip with `CFG_HIDE_NOTIFICATION_BANNERS=off`) | on |
 | `disable_auto_lock` | Disable screen auto-lock (skip with `CFG_DISABLE_AUTO_LOCK=off`) | on |
 | `session_restart` | Restart and power off without returning to the login screen | on |
 | `passwordless_keyring` | Prompt-free login keyring (skip with `CFG_PASSWORDLESS_KEYRING=off`) | on |
