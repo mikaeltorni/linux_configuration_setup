@@ -46,24 +46,31 @@ BLOCK
     cat <<'BLOCK'
 # kitty-shell-highlighting begin
 if [[ $- == *i* && -n ${KITTY_WINDOW_ID:-} && -n ${BLE_VERSION:-} ]]; then
-  ble-attach
   # Highlight only real paths: a word containing a path separator keeps the
   # filename face, while a bare word that merely matches an existing file or
   # directory (e.g. "projects" inside a sentence) stays plain. Command-position
   # words keep their command color.
-  _kitty_hfw_stock="$(declare -f ble/progcolor/highlight-filename.wattr)"
-  eval "${_kitty_hfw_stock/ble\/progcolor\/highlight-filename.wattr/_kitty_hfw_stock_fn}"
-  unset _kitty_hfw_stock
-  ble/progcolor/highlight-filename.wattr() {
-    local p0=$1 p1=$2
-    if ((p0<p1)) && [[ $bleopt_highlight_filename ]]; then
-      local wtxt=${text:p0:p1-p0}
-      if [[ $wtxt != */* && $wtype != ${_ble_ctx_CMDI:-2} ]]; then
-        return 0
+  _kitty_install_path_only_highlight() {
+    local stock
+    stock="$(declare -f ble/progcolor/highlight-filename.wattr)" || return 0
+    # Sourcing .bashrc again must not make the wrapper call itself.
+    [[ $stock == *_kitty_hfw_stock_fn* ]] && return 0
+    eval "${stock/ble\/progcolor\/highlight-filename.wattr/_kitty_hfw_stock_fn}"
+    ble/progcolor/highlight-filename.wattr() {
+      local p0=$1 p1=$2
+      if ((p0<p1)) && [[ $bleopt_highlight_filename ]]; then
+        local wtxt=${text:p0:p1-p0}
+        if [[ $wtxt != */* && $wtype != ${_ble_ctx_CMDI:-2} ]]; then
+          return 0
+        fi
+        _kitty_hfw_stock_fn "$p0" "$p1"
       fi
-      _kitty_hfw_stock_fn "$p0" "$p1"
-    fi
+    }
   }
+  # ble.sh loads its syntax module while idle, so input typed during startup
+  # delays it past this point. Install now if loaded, otherwise once it loads.
+  ble-import -C _kitty_install_path_only_highlight lib/core-syntax
+  ble-attach
 fi
 # kitty-shell-highlighting end
 BLOCK

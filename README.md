@@ -678,7 +678,8 @@ Bash resolves available command names from its environment rather than a fixed
 list. Only real paths are styled as path links: a word containing a path
 separator (for example `cd /home/mk/projects/mt_stack`) keeps the directory
 face, while a bare word that merely matches an existing file or directory (for
-example the word `projects` while typing a sentence) stays plain. Highlighting
+example the word `projects` while typing a sentence) stays plain, including when
+you start typing before the shell has finished loading. Highlighting
 applies while editing the
 command line, not to program output; other shells and remote machines have
 their own configuration. Automatic
