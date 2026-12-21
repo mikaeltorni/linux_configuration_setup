@@ -39,6 +39,12 @@ if [[ $- == *i* && -n ${KITTY_WINDOW_ID:-} && -r $HOME/.local/share/kitty-blesh/
   ble-face command_builtin='fg=81,bold'
   ble-face command_file='fg=81,bold'
   ble-face syntax_delimiter='fg=214,bold'
+  # Plain words that merely match an existing path (e.g. the word "projects")
+  # must not be styled as path links; only commands and operators are colored.
+  for _kitty_shell_face in filename_directory filename_directory_sticky filename_link filename_orphan filename_setuid filename_setgid filename_executable filename_other filename_socket filename_pipe filename_character filename_block filename_warning filename_url filename_ls_colors; do
+    ble-face "$_kitty_shell_face="
+  done
+  unset _kitty_shell_face
 fi
 # kitty-shell-highlighting end
 BLOCK
