@@ -29,7 +29,7 @@ ISC_COMPONENTS=(
   "screenshot_always_new_area|Always draw a new screenshot selection area instead of moving the previous box|on|configure_screenshot_always_new_area|detect_screenshot_always_new_area|uninstall_screenshot_always_new_area"
   "rtc|Local-time RTC (dual-boot clock fix)|on|configure_rtc|detect_rtc|uninstall_rtc"
   "clock_calendar|Clock and calendar display|on|configure_clock_calendar|detect_clock_calendar|uninstall_clock_calendar"
-  "hide_notification_banners|Hide desktop notification banners (Do Not Disturb; skip with CFG_HIDE_NOTIFICATION_BANNERS=off)|on|configure_hide_notification_banners|detect_hide_notification_banners|uninstall_hide_notification_banners"
+  "hide_notification_banners|Hide only the screenshot-done notification (other banners such as USB safe-to-remove stay; skip with CFG_HIDE_NOTIFICATION_BANNERS=off)|on|configure_hide_notification_banners|detect_hide_notification_banners|uninstall_hide_notification_banners"
   "disable_auto_lock|Disable screen auto-lock (skip with CFG_DISABLE_AUTO_LOCK=off)|on|configure_disable_auto_lock|detect_disable_auto_lock|uninstall_disable_auto_lock"
   "session_restart|Restart and power off without returning to the login screen|on|configure_session_restart|detect_session_restart|uninstall_session_restart"
   "passwordless_keyring|Prompt-free login keyring (skip with CFG_PASSWORDLESS_KEYRING=off)|on|configure_passwordless_keyring|detect_passwordless_keyring"
