@@ -102,13 +102,13 @@ _stage_passwordless_keyring() {
 # before gnome-keyring-daemon starts on the next boot. This is a
 # security-weakening option: it runs as the default-on `passwordless_keyring`
 # installer component and can be skipped explicitly with
-# PASSWORDLESS_KEYRING=off (default on; any other value is rejected and changes
+# CFG_PASSWORDLESS_KEYRING=off (default on; any other value is rejected and changes
 # nothing), which leaves the login keyring password-protected.
 # Parameters: none; installer globals identify target home and runtime.
 # Returns: migration/staging status; no secret content is printed.
 configure_passwordless_keyring() {
   local helper
-  local requested_state="${PASSWORDLESS_KEYRING:-on}"
+  local requested_state="${CFG_PASSWORDLESS_KEYRING:-on}"
   local rc=0
   _keyring_validate_request "$requested_state" || rc=$?
   case "$rc" in

@@ -97,7 +97,7 @@ config_value() { sed -n "s/^$1=//p" "$IDL_CONFIG_FILE_TEST" 2>/dev/null | tail -
 # run_idl CMD ARGS... — run a CLI against the temp HOME with the repo common lib.
 run_idl() {
   local cmd="$1"; shift
-  HOME="$TARGET_HOME" IDL_COMMON="$SCRIPT_DIR/scripts/idl-common.sh" \
+  HOME="$TARGET_HOME" CFG_IDL_COMMON="$SCRIPT_DIR/scripts/idl-common.sh" \
     "$SCRIPT_DIR/scripts/$cmd" "$@"
 }
 
@@ -162,7 +162,7 @@ tick() {
     set -u
     export PATH="'"$STUB_BIN"':$PATH"
     export IDL_TEST_STATE="'"$IDL_TEST_STATE"'" IDL_TEST_SETCOUNT="'"$IDL_TEST_SETCOUNT"'" IDL_TEST_MUTE="'"$IDL_TEST_MUTE"'"
-    export IDL_CONFIG_FILE="'"$IDL_CONFIG_FILE_TEST"'"
+    export CFG_IDL_CONFIG_FILE="'"$IDL_CONFIG_FILE_TEST"'"
     source "'"$SCRIPT_DIR"'/scripts/idl-common.sh"
     idlm_watcher_tick "$1" >/dev/null 2>&1
     printf "%s\n" "$IDLM_NOW"

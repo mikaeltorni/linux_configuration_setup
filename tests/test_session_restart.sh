@@ -49,7 +49,7 @@ source "$ROOT_DIR/lib/lifecycle.sh"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
-export SESSION_RESTART_DROPIN_DEST="$TMP_DIR/logind.conf.d/$DROPIN_NAME"
+export CFG_SESSION_RESTART_DROPIN_DEST="$TMP_DIR/logind.conf.d/$DROPIN_NAME"
 export SESSION_RESTART_SYSTEMCTL_LOG="$TMP_DIR/systemctl.log"
 mkdir -p "$TMP_DIR/bin"
 cat >"$TMP_DIR/bin/systemctl" <<'EOF'
@@ -87,7 +87,7 @@ echo ""
 echo "--- root installs the drop-in and reloads logind ---"
 IS_ROOT=1
 configure_session_restart
-if cmp -s "$ASSET" "$SESSION_RESTART_DROPIN_DEST"; then
+if cmp -s "$ASSET" "$CFG_SESSION_RESTART_DROPIN_DEST"; then
   pass "root installs the shipped drop-in"
 else
   fail "root installs the shipped drop-in"
@@ -116,7 +116,7 @@ fi
 echo ""
 echo "--- uninstall removes the drop-in and reloads logind ---"
 uninstall_session_restart
-if [[ ! -e "$SESSION_RESTART_DROPIN_DEST" ]]; then
+if [[ ! -e "$CFG_SESSION_RESTART_DROPIN_DEST" ]]; then
   pass "uninstall removes the drop-in"
 else
   fail "uninstall removes the drop-in"

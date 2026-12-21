@@ -50,25 +50,25 @@ configure_kitty_apostrophe_filter
 [ "$(grep -Fc "$EXPECTED_MAPPING" "$CONF")" -eq 1 ]
 
 # The environment switch supports explicit on/off without affecting other keys.
-KITTY_IGNORE_APOSTROPHE=off configure_kitty_apostrophe_filter
+CFG_KITTY_IGNORE_APOSTROPHE=off configure_kitty_apostrophe_filter
 if detect_kitty_apostrophe_filter; then
-  printf 'KITTY_IGNORE_APOSTROPHE=off left the filter enabled\n' >&2
+  printf 'CFG_KITTY_IGNORE_APOSTROPHE=off left the filter enabled\n' >&2
   exit 1
 fi
 grep -qx 'map a send_text all a' "$CONF"
 grep -qx 'map shift+apostrophe send_text all "' "$CONF"
 grep -Fqx "map --when-focus-on='title:^special$' apostrophe send_text all x" "$CONF"
-KITTY_IGNORE_APOSTROPHE=on configure_kitty_apostrophe_filter
+CFG_KITTY_IGNORE_APOSTROPHE=on configure_kitty_apostrophe_filter
 detect_kitty_apostrophe_filter
 
 # Invalid values fail closed before changing the existing config.
 before_invalid="$(cat "$CONF")"
-if KITTY_IGNORE_APOSTROPHE=maybe configure_kitty_apostrophe_filter; then
-  printf 'invalid KITTY_IGNORE_APOSTROPHE value was accepted\n' >&2
+if CFG_KITTY_IGNORE_APOSTROPHE=maybe configure_kitty_apostrophe_filter; then
+  printf 'invalid CFG_KITTY_IGNORE_APOSTROPHE value was accepted\n' >&2
   exit 1
 fi
 [ "$(cat "$CONF")" = "$before_invalid" ]
-grep -q 'Invalid KITTY_IGNORE_APOSTROPHE value: maybe' "$LOG_FILE"
+grep -q 'Invalid CFG_KITTY_IGNORE_APOSTROPHE value: maybe' "$LOG_FILE"
 
 # Detection checks the effective action, not merely the key's presence.
 sed -i 's/ apostrophe discard_event$/ apostrophe no_op/' "$CONF"

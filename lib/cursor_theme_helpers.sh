@@ -8,7 +8,7 @@
 # log, msg).
 
 # cursor_theme_resolve_asset — Resolve the cursor source image: the
-#   CURSOR_SOURCE_FILE value (or interactive entry), with a leading ~ expanded
+#   CFG_CURSOR_SOURCE_FILE value (or interactive entry), with a leading ~ expanded
 #   against the target home, falling back to the bundled Purple Cross asset.
 # Parameters: asset_name - nameref receiving the resolved asset path.
 # Returns: 0 when an asset exists, 1 when no asset was found (caller skips).
@@ -16,7 +16,7 @@ cursor_theme_resolve_asset() {
   local asset_name="$1"
   local -n asset_ref="$asset_name"
   local default_asset="$CONFIG_DIR/cursors/purple_cross.cur"
-  asset_ref="$(resolve_user_value CURSOR_SOURCE_FILE \
+  asset_ref="$(resolve_user_value CFG_CURSOR_SOURCE_FILE \
     "  Cursor source image (.cur/.png): " "$default_asset")"
   case "$asset_ref" in
     "~/"*) asset_ref="$TARGET_HOME/${asset_ref#~/}" ;;
@@ -71,7 +71,7 @@ cursor_theme_build_cursor() {
   local png_path="$build_dir/purple-cross.png"
   local hotspot
   log "debug" "configure_purple_cross_default_cursor: using lcs-tools extract-cursor"
-  if ! hotspot="$(run_as_target "$LCS_BIN" extract-cursor \
+  if ! hotspot="$(run_as_target "$CFG_BIN" extract-cursor \
     "$asset_path" "$png_path" "$PURPLE_CROSS_CURSOR_SIZE")"; then
     log "warn" "failed to extract Purple Cross cursor asset — skipping cursor setup"
     return 1

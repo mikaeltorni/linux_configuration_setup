@@ -16,5 +16,5 @@ source "$SCRIPT_DIR/lib/x11_session.sh"
 program="$(gdm_x11_program)"
 [[ -x "$program" ]]
 printf '[daemon]\nWaylandEnable=false\nXorgEnable=true\nPreferredDisplayServer=xorg\n' > "$fixture/custom.conf"
-GDM_CUSTOM_CONF="$fixture/custom.conf" detect_x11_session
+CFG_GDM_CUSTOM_CONF="$fixture/custom.conf" detect_x11_session
 printf 'Compiler-free native GDM resolution passed\n'

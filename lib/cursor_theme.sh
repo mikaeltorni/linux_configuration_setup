@@ -255,7 +255,7 @@ EOF
 configure_purple_cross_default_cursor() {
   msg "Configuring Purple Cross default cursor"
 
-  # The cursor source is user-customizable: CURSOR_SOURCE_FILE (or an interactive
+  # The cursor source is user-customizable: CFG_CURSOR_SOURCE_FILE (or an interactive
   # entry) may point at the user's own .cur/.png cursor image; the default is the
   # bundled Purple Cross asset. A leading ~ is expanded for typed paths.
   local asset_path

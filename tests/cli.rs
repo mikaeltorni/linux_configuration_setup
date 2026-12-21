@@ -12,7 +12,7 @@ fn bin() -> Command {
 fn append_remove_and_contains_round_trip() {
     let added = bin()
         .args(["append", "dash-to-panel@x"])
-        .env("CURRENT", "['a']")
+        .env("CFG_CURRENT", "['a']")
         .output()
         .expect("append");
     assert!(added.status.success());
@@ -22,20 +22,20 @@ fn append_remove_and_contains_round_trip() {
 
     let hit = bin()
         .args(["contains", "a"])
-        .env("CURRENT", "['a']")
+        .env("CFG_CURRENT", "['a']")
         .status()
         .expect("contains hit");
     assert!(hit.success());
     let miss = bin()
         .args(["contains", "z"])
-        .env("CURRENT", "['a']")
+        .env("CFG_CURRENT", "['a']")
         .status()
         .expect("contains miss");
     assert_eq!(miss.code(), Some(1));
 
     let removed = bin()
         .args(["remove", "dash-to-panel@x"])
-        .env("CURRENT", "['a', 'dash-to-panel@x']")
+        .env("CFG_CURRENT", "['a', 'dash-to-panel@x']")
         .output()
         .expect("remove");
     assert!(removed.status.success());

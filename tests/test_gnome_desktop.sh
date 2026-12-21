@@ -263,18 +263,18 @@ user_gsettings() {
 gsettings_key_exists() { return 1; }
 gsettings() { return 1; }  # used by configure_dark_mode's user-theme probe
 
-FAVORITES_APPS="alpha.desktop, beta.desktop gamma.desktop" configure_favorites
+CFG_FAVORITES_APPS="alpha.desktop, beta.desktop gamma.desktop" configure_favorites
 if grep -q "favorite-apps \['alpha.desktop', 'beta.desktop', 'gamma.desktop'\]" "$GSETTINGS_CALL_LOG"; then
-  pass "configure_favorites applies the user-supplied FAVORITES_APPS list"
+  pass "configure_favorites applies the user-supplied CFG_FAVORITES_APPS list"
 else
-  fail "configure_favorites applies the user-supplied FAVORITES_APPS list"
+  fail "configure_favorites applies the user-supplied CFG_FAVORITES_APPS list"
 fi
 
 >"$GSETTINGS_CALL_LOG"
-unset FAVORITES_APPS
+unset CFG_FAVORITES_APPS
 # The standalone (no SELECTED_FAVORITE_APPS) default dock is sourced from
 # linux_installations_setup's --list-favorite-components contract. Stub that
-# listing via LIS_INSTALL_SH so the test is hermetic and asserts the wiring.
+# listing via CFG_LIS_INSTALL_SH so the test is hermetic and asserts the wiring.
 LIS_STUB="$TARGET_HOME/lis-install-stub.sh"
 cat >"$LIS_STUB" <<'STUB'
 #!/usr/bin/env bash
@@ -290,7 +290,7 @@ touch "$TARGET_HOME/.local/share/applications/com.obsproject.Studio.desktop"
 touch "$TARGET_HOME/.local/share/applications/org.gnome.baobab.desktop"
 touch "$TARGET_HOME/.local/share/applications/org.gnome.SystemMonitor.desktop"
 touch "$TARGET_HOME/.local/share/applications/vlc.desktop"
-LIS_INSTALL_SH="$LIS_STUB" configure_favorites </dev/null
+CFG_LIS_INSTALL_SH="$LIS_STUB" configure_favorites </dev/null
 if grep -q "org.remmina.Remmina.desktop" "$GSETTINGS_CALL_LOG" && \
    grep -q "com.obsproject.Studio.desktop" "$GSETTINGS_CALL_LOG" && \
    grep -q "org.gnome.baobab.desktop" "$GSETTINGS_CALL_LOG" && \
@@ -364,7 +364,7 @@ printf 'remote_desktop\torg.remmina.Remmina.desktop,remmina.desktop\n'
 STUB
 chmod +x "$LIS_STUB"
 touch "$TARGET_HOME/.local/share/applications/com.obsproject.Studio.desktop"
-LIS_INSTALL_SH="$LIS_STUB"
+CFG_LIS_INSTALL_SH="$LIS_STUB"
 user_gsettings() {
   printf '%s\n' "$*" >>"$GSETTINGS_CALL_LOG"
   if [ "$1" = "get" ] && [ "$2" = "org.gnome.shell" ] && [ "$3" = "favorite-apps" ]; then
@@ -382,7 +382,7 @@ if grep -q "chatgpt-pwa.desktop" "$GSETTINGS_CALL_LOG" && \
 else
   fail "configure_favorites preserves PWAs on standalone config reload without master handoff"
 fi
-unset LIS_INSTALL_SH CURRENT_FAVORITE_APPS
+unset CFG_LIS_INSTALL_SH CURRENT_FAVORITE_APPS
 
 # Test configure_dark_mode respects the color-scheme override
 echo ""
@@ -393,12 +393,12 @@ configure_dark_mode </dev/null
 assert_file_contains "$GSETTINGS_CALL_LOG" "color-scheme 'prefer-dark'" "defaults to the dark color scheme"
 
 >"$GSETTINGS_CALL_LOG"
-DESKTOP_COLOR_SCHEME=light configure_dark_mode </dev/null
-assert_file_contains "$GSETTINGS_CALL_LOG" "color-scheme 'prefer-light'" "DESKTOP_COLOR_SCHEME=light selects the light scheme"
+CFG_DESKTOP_COLOR_SCHEME=light configure_dark_mode </dev/null
+assert_file_contains "$GSETTINGS_CALL_LOG" "color-scheme 'prefer-light'" "CFG_DESKTOP_COLOR_SCHEME=light selects the light scheme"
 
 >"$GSETTINGS_CALL_LOG"
-DESKTOP_GTK_THEME="My-Theme" configure_dark_mode </dev/null
-assert_file_contains "$GSETTINGS_CALL_LOG" "gtk-theme 'My-Theme'" "DESKTOP_GTK_THEME overrides the GTK theme name"
+CFG_DESKTOP_GTK_THEME="My-Theme" configure_dark_mode </dev/null
+assert_file_contains "$GSETTINGS_CALL_LOG" "gtk-theme 'My-Theme'" "CFG_DESKTOP_GTK_THEME overrides the GTK theme name"
 
 # Test Dash-to-Panel lifecycle detection requires the active bottom-panel setup
 echo ""
@@ -491,7 +491,7 @@ assert_file_contains "$D2P_UNIT" \
   "ExecStart=%h/.local/libexec/linux-configuration-setup/reapply-dash-to-panel" \
   "login re-apply unit runs the installed helper"
 assert_file_contains "$D2P_UNIT" \
-  "Environment=LCS_SCRIPT_DIR=$SCRIPT_DIR" \
+  "Environment=CFG_SCRIPT_DIR=$SCRIPT_DIR" \
   "login re-apply unit records the checkout that installed it"
 
 # A running Shell cannot use the new extension until it has discovered it.
@@ -530,38 +530,38 @@ assert_file_contains "$D2P_REAPPLY_LOG" \
   "re-apply puts Ubuntu Dock on the disabled-extension list"
 
 echo ""
-echo "--- DISABLE_USER_EXTENSIONS gates the d2p_reapply_enabled_state write ---"
-unset DISABLE_USER_EXTENSIONS || true
+echo "--- CFG_DISABLE_USER_EXTENSIONS gates the d2p_reapply_enabled_state write ---"
+unset CFG_DISABLE_USER_EXTENSIONS || true
 
 # off: the kill-switch write is skipped with a log line, the rest still runs.
 D2P_OFF_LOG="$TARGET_HOME/d2p-reapply-off.log"
 >"$D2P_OFF_LOG"
 run_as_target() { d2p_log_run_as_target "$D2P_OFF_LOG" "$@"; }
 rc=0
-DISABLE_USER_EXTENSIONS=off d2p_reapply_enabled_state >/dev/null 2>&1 || rc=$?
-assert_eq "0" "$rc" "DISABLE_USER_EXTENSIONS=off: re-apply still succeeds"
+CFG_DISABLE_USER_EXTENSIONS=off d2p_reapply_enabled_state >/dev/null 2>&1 || rc=$?
+assert_eq "0" "$rc" "CFG_DISABLE_USER_EXTENSIONS=off: re-apply still succeeds"
 if grep -q "disable-user-extensions" "$D2P_OFF_LOG"; then
-  fail "DISABLE_USER_EXTENSIONS=off: re-apply skips the disable-user-extensions write"
+  fail "CFG_DISABLE_USER_EXTENSIONS=off: re-apply skips the disable-user-extensions write"
 else
-  pass "DISABLE_USER_EXTENSIONS=off: re-apply skips the disable-user-extensions write"
+  pass "CFG_DISABLE_USER_EXTENSIONS=off: re-apply skips the disable-user-extensions write"
 fi
 assert_file_contains "$D2P_OFF_LOG" \
   "gsettings set org.gnome.shell enabled-extensions ['$D2P_EXT_ID']" \
-  "DISABLE_USER_EXTENSIONS=off: re-apply still enables Dash-to-Panel"
+  "CFG_DISABLE_USER_EXTENSIONS=off: re-apply still enables Dash-to-Panel"
 
 # invalid value: rejected with rc 2 and nothing is written.
 D2P_BAD_LOG="$TARGET_HOME/d2p-reapply-bad.log"
 >"$D2P_BAD_LOG"
 run_as_target() { d2p_log_run_as_target "$D2P_BAD_LOG" "$@"; }
 rc=0
-DISABLE_USER_EXTENSIONS=bogus d2p_reapply_enabled_state >/dev/null 2>&1 || rc=$?
-assert_eq "2" "$rc" "invalid DISABLE_USER_EXTENSIONS: re-apply is rejected with rc 2"
+CFG_DISABLE_USER_EXTENSIONS=bogus d2p_reapply_enabled_state >/dev/null 2>&1 || rc=$?
+assert_eq "2" "$rc" "invalid CFG_DISABLE_USER_EXTENSIONS: re-apply is rejected with rc 2"
 if grep -q "gsettings set" "$D2P_BAD_LOG"; then
-  fail "invalid DISABLE_USER_EXTENSIONS: no gsettings writes happen"
+  fail "invalid CFG_DISABLE_USER_EXTENSIONS: no gsettings writes happen"
 else
-  pass "invalid DISABLE_USER_EXTENSIONS: no gsettings writes happen"
+  pass "invalid CFG_DISABLE_USER_EXTENSIONS: no gsettings writes happen"
 fi
-unset DISABLE_USER_EXTENSIONS || true
+unset CFG_DISABLE_USER_EXTENSIONS || true
 
 # uninstall must drop the login hook and restore Ubuntu Dock membership.
 echo ""

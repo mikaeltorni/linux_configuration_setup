@@ -65,7 +65,7 @@ strv_edit() {
     *) return 1 ;;
   esac
   current="$(run_as_target gsettings get "$schema" "$key" 2>/dev/null || printf '[]')"
-  new="$(CURRENT="$current" lcs_bin "$action" "$value")" || return 1
+  new="$(CFG_CURRENT="$current" lcs_bin "$action" "$value")" || return 1
   run_as_target gsettings set "$schema" "$key" "$new" 2>/dev/null || true
 }
 
@@ -75,7 +75,7 @@ strv_edit() {
 strv_contains() {
   local schema="$1" key="$2" value="$3" current
   current="$(run_as_target gsettings get "$schema" "$key" 2>/dev/null)" || return 1
-  CURRENT="$current" lcs_bin contains "$value"
+  CFG_CURRENT="$current" lcs_bin contains "$value"
 }
 
 # parse_gsettings_string_array — Split a gsettings/dconf string-array value into

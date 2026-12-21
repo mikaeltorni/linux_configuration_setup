@@ -31,12 +31,12 @@ printf '%s\n' "['ubuntu-launcher.desktop']" > "$FAVORITES_TEST_STATE"
 bash "$root/install.sh" --detect >"$sandbox/detect" 2>"$sandbox/diagnostics"
 grep -Fx $'favorites\tabsent' "$sandbox/detect"
 
-FAVORITES_APPS=alpha.desktop,beta.desktop bash "$root/install.sh" --select favorites </dev/null >"$sandbox/install" 2>&1
+CFG_FAVORITES_APPS=alpha.desktop,beta.desktop bash "$root/install.sh" --select favorites </dev/null >"$sandbox/install" 2>&1
 grep -Fx "['alpha.desktop', 'beta.desktop']" "$FAVORITES_TEST_STATE"
 bash "$root/install.sh" --detect >"$sandbox/detect" 2>"$sandbox/diagnostics"
 grep -Fx $'favorites\tinstalled' "$sandbox/detect"
 
-if FAVORITES_TEST_FAIL_WRITE=1 FAVORITES_APPS=unexpected.desktop bash "$root/install.sh" --reconfigure favorites </dev/null >"$sandbox/install" 2>&1; then
+if FAVORITES_TEST_FAIL_WRITE=1 CFG_FAVORITES_APPS=unexpected.desktop bash "$root/install.sh" --reconfigure favorites </dev/null >"$sandbox/install" 2>&1; then
   cat "$sandbox/install" >&2
   exit 1
 fi
@@ -52,7 +52,7 @@ printf '%s\n' "['beta.desktop', 'custom.desktop']" > "$FAVORITES_TEST_STATE"
 bash "$root/install.sh" --detect >"$sandbox/detect" 2>"$sandbox/diagnostics"
 grep -Fx $'favorites\tabsent' "$sandbox/detect"
 
-FAVORITES_APPS=alpha.desktop bash "$root/install.sh" --reconfigure favorites </dev/null >"$sandbox/install" 2>&1
+CFG_FAVORITES_APPS=alpha.desktop bash "$root/install.sh" --reconfigure favorites </dev/null >"$sandbox/install" 2>&1
 grep -Fx "['alpha.desktop']" "$FAVORITES_TEST_STATE"
 bash "$root/install.sh" --uninstall favorites </dev/null >"$sandbox/install" 2>&1
 bash "$root/install.sh" --detect >"$sandbox/detect" 2>"$sandbox/diagnostics"

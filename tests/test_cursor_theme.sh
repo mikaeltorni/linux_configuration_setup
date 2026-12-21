@@ -142,8 +142,8 @@ EOF
 chmod +x "$FAKE_BIN/lcs-tools" "$FAKE_BIN/xcursorgen"
 PATH="$FAKE_BIN:$PATH"
 export PATH
-LCS_BIN="$FAKE_BIN/lcs-tools"
-export LCS_BIN
+CFG_BIN="$FAKE_BIN/lcs-tools"
+export CFG_BIN
 
 FAKE_LCS_AVAILABLE=0
 export FAKE_LCS_AVAILABLE

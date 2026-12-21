@@ -21,7 +21,7 @@ printf '%s\n' "$4" >>"$TEST_CALLS_FILE"
 printf '%s\n' "$4" >>"$TEST_MOUNTED_FILE"
 EOF
 chmod +x "$tmp/bin/findmnt" "$tmp/bin/udisksctl"
-export PATH="$tmp/bin:$PATH" SEAGATE_LABEL_DIR="$tmp/labels"
+export PATH="$tmp/bin:$PATH" CFG_SEAGATE_LABEL_DIR="$tmp/labels"
 export TEST_MOUNTED_FILE="$tmp/mounted" TEST_CALLS_FILE="$tmp/calls"
 
 "$tmp/helper/mount-seagate-volumes" >/dev/null 2>"$tmp/log"

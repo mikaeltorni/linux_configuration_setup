@@ -7,28 +7,28 @@
 # so a reboot cannot leave org.gnome.shell disable-user-extensions true while
 # Dash-to-Panel is already listed in enabled-extensions.
 #
-# LCS_SCRIPT_DIR is injected by d2p_install_login_reapply (the checkout that
+# CFG_SCRIPT_DIR is injected by d2p_install_login_reapply (the checkout that
 # installed this helper). Fallbacks keep a standard projects clone working if
 # the unit environment is missing.
 set -u
 
-: "${LCS_SCRIPT_DIR:=}"
+: "${CFG_SCRIPT_DIR:=}"
 _HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-if [ -z "$LCS_SCRIPT_DIR" ] || [ ! -f "$LCS_SCRIPT_DIR/lib/dash_to_panel.sh" ]; then
+if [ -z "$CFG_SCRIPT_DIR" ] || [ ! -f "$CFG_SCRIPT_DIR/lib/dash_to_panel.sh" ]; then
   if [ -f "$_HERE/../lib/dash_to_panel.sh" ]; then
-    LCS_SCRIPT_DIR="$(cd "$_HERE/.." && pwd)"
+    CFG_SCRIPT_DIR="$(cd "$_HERE/.." && pwd)"
   elif [ -f "${HOME}/projects/linux_configuration_setup/lib/dash_to_panel.sh" ]; then
-    LCS_SCRIPT_DIR="${HOME}/projects/linux_configuration_setup"
+    CFG_SCRIPT_DIR="${HOME}/projects/linux_configuration_setup"
   fi
 fi
 
-if [ -z "${LCS_SCRIPT_DIR:-}" ] || [ ! -f "$LCS_SCRIPT_DIR/lib/dash_to_panel.sh" ]; then
+if [ -z "${CFG_SCRIPT_DIR:-}" ] || [ ! -f "$CFG_SCRIPT_DIR/lib/dash_to_panel.sh" ]; then
   printf 'reapply-dash-to-panel: cannot locate linux_configuration_setup checkout\n' >&2
   exit 1
 fi
 
-SCRIPT_DIR="$LCS_SCRIPT_DIR"
+SCRIPT_DIR="$CFG_SCRIPT_DIR"
 TARGET_USER="${TARGET_USER:-$(id -un)}"
 TARGET_HOME="${TARGET_HOME:-$(getent passwd "$TARGET_USER" | cut -d: -f6)}"
 TARGET_HOME="${TARGET_HOME:-$HOME}"

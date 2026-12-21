@@ -19,7 +19,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 DIST_DIR="$REPO_ROOT/dist"
 BIN_NAME=lcs-tools
 PRINT_ONLY=0
-RUST_IMAGE="${LCS_RUST_IMAGE:-rust:1.99.1-bookworm}"
+RUST_IMAGE="${CFG_RUST_IMAGE:-rust:1.99.1-bookworm}"
 
 log() { printf '[build_lcs_tools] %s\n' "$*" >&2; }
 

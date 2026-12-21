@@ -11,7 +11,7 @@
 
 set -u
 
-source "${IDL_COMMON:-$HOME/.local/libexec/linux-configuration-setup/idl-common.sh}"
+source "${CFG_IDL_COMMON:-$HOME/.local/libexec/linux-configuration-setup/idl-common.sh}"
 
 last=""
 while :; do

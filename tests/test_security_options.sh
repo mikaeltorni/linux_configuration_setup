@@ -6,9 +6,9 @@
 # default-on but explicitly skippable installer component. This test verifies:
 #   - disable_auto_lock and passwordless_keyring are default-on manifest
 #     components with detect functions and advertise their skip switches;
-#   - DISABLE_AUTO_LOCK=off skips the lock-weakening writes, an invalid value
+#   - CFG_DISABLE_AUTO_LOCK=off skips the lock-weakening writes, an invalid value
 #     fails closed with status 2, and the default still applies them;
-#   - PASSWORDLESS_KEYRING=off skips the keyring migration, invalid fails 2;
+#   - CFG_PASSWORDLESS_KEYRING=off skips the keyring migration, invalid fails 2;
 #   - the only security-reducing gsettings writes in lib/, scripts/, configs/
 #     live in component-owned code (configure_disable_auto_lock and the
 #     idle_timeout-deployed idl/idlm helpers).
@@ -55,17 +55,17 @@ lock_row="$(printf '%s\n' "${ISC_COMPONENTS[@]}" | grep '^disable_auto_lock|')"
 [[ "$lock_row" == *'|on|configure_disable_auto_lock|detect_disable_auto_lock|uninstall_disable_auto_lock' ]] \
   && pass "disable_auto_lock is a default-on component with detect/uninstall" \
   || fail "disable_auto_lock is a default-on component with detect/uninstall (got '$lock_row')"
-[[ "$lock_row" == *'DISABLE_AUTO_LOCK=off'* ]] \
-  && pass "disable_auto_lock label advertises DISABLE_AUTO_LOCK=off" \
-  || fail "disable_auto_lock label advertises DISABLE_AUTO_LOCK=off"
+[[ "$lock_row" == *'CFG_DISABLE_AUTO_LOCK=off'* ]] \
+  && pass "disable_auto_lock label advertises CFG_DISABLE_AUTO_LOCK=off" \
+  || fail "disable_auto_lock label advertises CFG_DISABLE_AUTO_LOCK=off"
 
 kr_row="$(printf '%s\n' "${ISC_COMPONENTS[@]}" | grep '^passwordless_keyring|')"
 [[ "$kr_row" == *'|on|configure_passwordless_keyring|detect_passwordless_keyring' ]] \
   && pass "passwordless_keyring is a default-on component with detect" \
   || fail "passwordless_keyring is a default-on component with detect (got '$kr_row')"
-[[ "$kr_row" == *'PASSWORDLESS_KEYRING=off'* ]] \
-  && pass "passwordless_keyring label advertises PASSWORDLESS_KEYRING=off" \
-  || fail "passwordless_keyring label advertises PASSWORDLESS_KEYRING=off"
+[[ "$kr_row" == *'CFG_PASSWORDLESS_KEYRING=off'* ]] \
+  && pass "passwordless_keyring label advertises CFG_PASSWORDLESS_KEYRING=off" \
+  || fail "passwordless_keyring label advertises CFG_PASSWORDLESS_KEYRING=off"
 
 python3 - "$SCRIPT_DIR/installation_configs/default.json" <<'PY'
 import json
@@ -79,7 +79,7 @@ PY
 pass "installation_configs/default.json keeps both components default-on"
 
 echo ""
-echo "--- configure_disable_auto_lock honors DISABLE_AUTO_LOCK ---"
+echo "--- configure_disable_auto_lock honors CFG_DISABLE_AUTO_LOCK ---"
 
 GSETTINGS_CALL_LOG="$TARGET_HOME/gsettings-calls.log"
 run_as_target() { "$@"; }
@@ -89,22 +89,22 @@ user_gsettings() {
 }
 
 >"$GSETTINGS_CALL_LOG"
-DISABLE_AUTO_LOCK=off configure_disable_auto_lock
+CFG_DISABLE_AUTO_LOCK=off configure_disable_auto_lock
 rc=0 || rc=$?
-assert_eq "0" "$rc" "DISABLE_AUTO_LOCK=off returns 0"
+assert_eq "0" "$rc" "CFG_DISABLE_AUTO_LOCK=off returns 0"
 if [ -s "$GSETTINGS_CALL_LOG" ]; then
-  fail "DISABLE_AUTO_LOCK=off must not write any gsettings key"
+  fail "CFG_DISABLE_AUTO_LOCK=off must not write any gsettings key"
 else
-  pass "DISABLE_AUTO_LOCK=off writes no gsettings keys (auto-lock stays enabled)"
+  pass "CFG_DISABLE_AUTO_LOCK=off writes no gsettings keys (auto-lock stays enabled)"
 fi
 
 >"$GSETTINGS_CALL_LOG"
-DISABLE_AUTO_LOCK=bogus configure_disable_auto_lock && rc=0 || rc=$?
-assert_eq "2" "$rc" "invalid DISABLE_AUTO_LOCK value fails closed with status 2"
+CFG_DISABLE_AUTO_LOCK=bogus configure_disable_auto_lock && rc=0 || rc=$?
+assert_eq "2" "$rc" "invalid CFG_DISABLE_AUTO_LOCK value fails closed with status 2"
 if [ -s "$GSETTINGS_CALL_LOG" ]; then
-  fail "invalid DISABLE_AUTO_LOCK value must not change anything"
+  fail "invalid CFG_DISABLE_AUTO_LOCK value must not change anything"
 else
-  pass "invalid DISABLE_AUTO_LOCK value changes nothing"
+  pass "invalid CFG_DISABLE_AUTO_LOCK value changes nothing"
 fi
 
 >"$GSETTINGS_CALL_LOG"
@@ -118,21 +118,21 @@ else
 fi
 
 echo ""
-echo "--- configure_passwordless_keyring honors PASSWORDLESS_KEYRING ---"
+echo "--- configure_passwordless_keyring honors CFG_PASSWORDLESS_KEYRING ---"
 
 run_as_target() { echo "run_as_target called: $*" >>"$TARGET_HOME/keyring-calls.log"; return 0; }
 need_cmd() { return 1; }  # would abort the migration if reached
 : >"$TARGET_HOME/keyring-calls.log"
-PASSWORDLESS_KEYRING=off configure_passwordless_keyring && rc=0 || rc=$?
-assert_eq "0" "$rc" "PASSWORDLESS_KEYRING=off returns 0"
+CFG_PASSWORDLESS_KEYRING=off configure_passwordless_keyring && rc=0 || rc=$?
+assert_eq "0" "$rc" "CFG_PASSWORDLESS_KEYRING=off returns 0"
 if [ -s "$TARGET_HOME/keyring-calls.log" ]; then
-  fail "PASSWORDLESS_KEYRING=off must not touch the keyring"
+  fail "CFG_PASSWORDLESS_KEYRING=off must not touch the keyring"
 else
-  pass "PASSWORDLESS_KEYRING=off skips the keyring migration entirely"
+  pass "CFG_PASSWORDLESS_KEYRING=off skips the keyring migration entirely"
 fi
 
-PASSWORDLESS_KEYRING=bogus configure_passwordless_keyring && rc=0 || rc=$?
-assert_eq "2" "$rc" "invalid PASSWORDLESS_KEYRING value fails closed with status 2"
+CFG_PASSWORDLESS_KEYRING=bogus configure_passwordless_keyring && rc=0 || rc=$?
+assert_eq "2" "$rc" "invalid CFG_PASSWORDLESS_KEYRING value fails closed with status 2"
 
 echo ""
 echo "--- audit: security-reducing gsettings writes live in component-owned code ---"
@@ -179,13 +179,13 @@ for f in $dupe_files; do
   esac
 done
 # Each component-owned disable-user-extensions write must be gated by the
-# DISABLE_USER_EXTENSIONS env option (default on; off skips with a log line;
+# CFG_DISABLE_USER_EXTENSIONS env option (default on; off skips with a log line;
 # any other value is rejected) via due_write_disable_user_extensions.
 for f in "$SCRIPT_DIR/lib/dash_to_panel.sh" "$SCRIPT_DIR/lib/active_monitor.sh"; do
-  if grep -q 'DISABLE_USER_EXTENSIONS' "$f" && grep -q 'due_write_disable_user_extensions' "$f"; then
-    pass "disable-user-extensions write in $f is gated by DISABLE_USER_EXTENSIONS"
+  if grep -q 'CFG_DISABLE_USER_EXTENSIONS' "$f" && grep -q 'due_write_disable_user_extensions' "$f"; then
+    pass "disable-user-extensions write in $f is gated by CFG_DISABLE_USER_EXTENSIONS"
   else
-    fail "disable-user-extensions write in $f is gated by DISABLE_USER_EXTENSIONS"
+    fail "disable-user-extensions write in $f is gated by CFG_DISABLE_USER_EXTENSIONS"
   fi
 done
 

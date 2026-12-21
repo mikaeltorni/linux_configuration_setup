@@ -6,7 +6,7 @@ After=graphical-session.target
 [Service]
 Type=simple
 ExecStart=%h/.local/libexec/linux-configuration-setup/desktop-stall-capture
-Environment=LCS_SCRIPT_DIR=@LCS_SCRIPT_DIR@
+Environment=CFG_SCRIPT_DIR=@CFG_SCRIPT_DIR@
 Restart=always
 RestartSec=5
 

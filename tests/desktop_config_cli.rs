@@ -87,7 +87,7 @@ fn unit_render_handles_spaces_unicode_and_literal_shell_characters() {
     let root = tempfile::tempdir().unwrap();
     let source = root.path().join("source.service");
     let dest = root.path().join("dest.service");
-    fs::write(&source, "[Service]\r\nEnvironment=LCS_SCRIPT_DIR=@LCS_SCRIPT_DIR@\r\nOther=@OTHER@\r\nExecStart=@LCS_SCRIPT_DIR@/run\r\n").unwrap();
+    fs::write(&source, "[Service]\r\nEnvironment=CFG_SCRIPT_DIR=@CFG_SCRIPT_DIR@\r\nOther=@OTHER@\r\nExecStart=@CFG_SCRIPT_DIR@/run\r\n").unwrap();
     let checkout = "/世界 project/$literal`text`";
     for _ in 0..2 {
         let result = run(&[
@@ -98,7 +98,7 @@ fn unit_render_handles_spaces_unicode_and_literal_shell_characters() {
         ]);
         assert_eq!(result.status.code(), Some(0));
         assert!(result.stdout.is_empty());
-        assert_eq!(fs::read_to_string(&dest).unwrap(), "[Service]\nEnvironment=LCS_SCRIPT_DIR=/世界 project/$literal`text`\nOther=@OTHER@\nExecStart=/世界 project/$literal`text`/run\n");
+        assert_eq!(fs::read_to_string(&dest).unwrap(), "[Service]\nEnvironment=CFG_SCRIPT_DIR=/世界 project/$literal`text`\nOther=@OTHER@\nExecStart=/世界 project/$literal`text`/run\n");
     }
 }
 

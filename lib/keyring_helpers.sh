@@ -6,7 +6,7 @@
 # _stage_passwordless_keyring, _install_keyring_activation) and on
 # msg, log, need_cmd, run_as_target.
 
-# _keyring_validate_request — Validate the PASSWORDLESS_KEYRING request.
+# _keyring_validate_request — Validate the CFG_PASSWORDLESS_KEYRING request.
 # Parameters: requested_state - requested state value ("on"/"off"/other).
 # Returns: 0 to proceed, 1 when off was handled (caller returns 0),
 #   2 for an invalid value (caller returns 2).
@@ -16,13 +16,13 @@ _keyring_validate_request() {
     on)
       ;;
     off)
-      msg "Keeping the login keyring password-protected (PASSWORDLESS_KEYRING=off)"
-      log "info" "PASSWORDLESS_KEYRING requested state: off — skipping the prompt-free keyring migration"
+      msg "Keeping the login keyring password-protected (CFG_PASSWORDLESS_KEYRING=off)"
+      log "info" "CFG_PASSWORDLESS_KEYRING requested state: off — skipping the prompt-free keyring migration"
       return 1
       ;;
     *)
-      msg "Invalid PASSWORDLESS_KEYRING value '$requested_state' (expected on or off)"
-      log "error" "Invalid PASSWORDLESS_KEYRING value: $requested_state"
+      msg "Invalid CFG_PASSWORDLESS_KEYRING value '$requested_state' (expected on or off)"
+      log "error" "Invalid CFG_PASSWORDLESS_KEYRING value: $requested_state"
       return 2
       ;;
   esac

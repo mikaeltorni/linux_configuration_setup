@@ -5,10 +5,10 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 home="$(mktemp -d)"
 trap 'rm -rf "$home"' EXIT
 export TARGET_HOME_OVERRIDE="$home" HOME="$home" XDG_STATE_HOME="$home/state" INSTALLER_NO_REBOOT=1
-export KITTY_BLE_ARCHIVE="${KITTY_BLE_ARCHIVE:?set KITTY_BLE_ARCHIVE to the pinned ble.sh release archive}"
+export CFG_KITTY_BLE_ARCHIVE="${CFG_KITTY_BLE_ARCHIVE:?set CFG_KITTY_BLE_ARCHIVE to the pinned ble.sh release archive}"
 printf '%s\n' '# personal shell configuration' > "$home/.bashrc"
 printf 'invalid archive' > "$home/invalid.tar.xz"
-if KITTY_BLE_ARCHIVE="$home/invalid.tar.xz" bash "$root/scripts/kitty_shell_highlighting.sh" install; then
+if CFG_KITTY_BLE_ARCHIVE="$home/invalid.tar.xz" bash "$root/scripts/kitty_shell_highlighting.sh" install; then
   printf 'invalid archive was accepted\n' >&2
   exit 1
 fi

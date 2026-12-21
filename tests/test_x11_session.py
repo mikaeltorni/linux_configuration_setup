@@ -88,7 +88,7 @@ class X11SessionTests(unittest.TestCase):
         self.env.update(HOME=str(self.home), TARGET_HOME_OVERRIDE=str(self.home),
                         XDG_STATE_HOME=str(self.home / 'state'), XDG_CACHE_HOME=str(self.home / 'cache'),
                         ISC_FUNCTIONS_DIR=str(FRAMEWORK), INSTALLER_NO_REBOOT='1',
-                        GDM_CUSTOM_CONF=str(self.conf), GDM_XSESSIONS_DIR=str(self.sessions),
+                        CFG_GDM_CUSTOM_CONF=str(self.conf), CFG_GDM_XSESSIONS_DIR=str(self.sessions),
                         PATH=f'{self.bin}:{os.environ["PATH"]}', BASH_ENV=str(self.bootstrap),
                         TEST_RUNTIME_DIR=str(self.runtime), TEST_SYSTEMCTL_LOG=str(self.command_log),
                         TEST_ACCOUNT_STATE=str(self.account_state), TEST_ACCOUNT_LOG=str(self.account_log),

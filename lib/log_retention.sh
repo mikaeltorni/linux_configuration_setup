@@ -20,7 +20,7 @@ require_log_retention_assets() {
 # Parameters: none. Returns: 0 when all applicable policies match, 1 otherwise.
 detect_log_retention() {
   printf 'parameters=none\n' >&2
-  local root="${LOG_RETENTION_ROOT:-}" rsyslog
+  local root="${CFG_LOG_RETENTION_ROOT:-}" rsyslog
   rsyslog="$root/etc/logrotate.d/rsyslog"
   if ! cmp -s "$CONFIG_DIR/logging/journald.conf" "$root/etc/systemd/journald.conf.d/60-bounded-logs.conf"; then
     printf '1\n' >&2
@@ -47,7 +47,7 @@ configure_log_retention() {
     printf '1\n' >&2
     return 1
   fi
-  local root="${LOG_RETENTION_ROOT:-}" rsyslog candidate validation
+  local root="${CFG_LOG_RETENTION_ROOT:-}" rsyslog candidate validation
   if ! is_root; then
     note_sudo_required "bash '$SCRIPT_DIR/install.sh' --select log_retention"
     printf '0\n' >&2

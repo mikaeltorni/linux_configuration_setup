@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # test_dash_to_panel_sha256.sh — Mandatory sha256 pinning of the Dash-to-Panel
 # release archive. The downloaded zip must match the pinned
-# DASH_TO_PANEL_EXTENSION_SHA256 before unzip; a mismatch or an empty pin fails
+# CFG_DASH_TO_PANEL_EXTENSION_SHA256 before unzip; a mismatch or an empty pin fails
 # the install closed (nothing is extracted or installed).
 
 set -euo pipefail
@@ -48,12 +48,12 @@ fi
 grep -Fq '1a91f6f1952821b8cb66b745f5633bd8c1d04e3fa6fb4787af2fba7dfb55e3e4' "$D2P_LIB" \
   && pass "default v73 sha256 pin 1a91f6f1…55e3e4 is present" \
   || fail "default v73 sha256 pin 1a91f6f1…55e3e4 is present"
-grep -Fq 'DASH_TO_PANEL_EXTENSION_URL' "$D2P_LIB" \
-  && pass "DASH_TO_PANEL_EXTENSION_URL override is retained" \
-  || fail "DASH_TO_PANEL_EXTENSION_URL override is retained"
-grep -Fq 'DASH_TO_PANEL_EXTENSION_SHA256' "$D2P_LIB" \
-  && pass "DASH_TO_PANEL_EXTENSION_SHA256 override hook is present" \
-  || fail "DASH_TO_PANEL_EXTENSION_SHA256 override hook is present"
+grep -Fq 'CFG_DASH_TO_PANEL_EXTENSION_URL' "$D2P_LIB" \
+  && pass "CFG_DASH_TO_PANEL_EXTENSION_URL override is retained" \
+  || fail "CFG_DASH_TO_PANEL_EXTENSION_URL override is retained"
+grep -Fq 'CFG_DASH_TO_PANEL_EXTENSION_SHA256' "$D2P_LIB" \
+  && pass "CFG_DASH_TO_PANEL_EXTENSION_SHA256 override hook is present" \
+  || fail "CFG_DASH_TO_PANEL_EXTENSION_SHA256 override hook is present"
 grep -Fq 'DASH_TO_PANEL_DEFAULT_EXTENSION_URL="https://github.com/home-sweet-gnome/dash-to-panel/releases/download/v73/dash-to-panel%40jderose9.github.com_v73.zip"' "$D2P_LIB" \
   && pass "default extension URL is a plain pinned constant" \
   || fail "default extension URL is a plain pinned constant"
@@ -89,12 +89,12 @@ curl() {
   printf 'fake archive bytes' >"$out"
   return 0
 }
-DASH_TO_PANEL_EXTENSION_SHA256=""
+CFG_DASH_TO_PANEL_EXTENSION_SHA256=""
 D2P_EXT_SHA256=""
 if d2p_download_install 2>/dev/null; then
-  fail "empty DASH_TO_PANEL_EXTENSION_SHA256 must abort the install"
+  fail "empty CFG_DASH_TO_PANEL_EXTENSION_SHA256 must abort the install"
 else
-  pass "empty DASH_TO_PANEL_EXTENSION_SHA256 aborts the install (fail closed)"
+  pass "empty CFG_DASH_TO_PANEL_EXTENSION_SHA256 aborts the install (fail closed)"
 fi
 if [ -s "$CURL_LOG" ]; then
   fail "no download may happen when the pin is empty"

@@ -46,12 +46,12 @@ resolve_user_value() {
 # find_python_with_module — Print a Python executable that can import a module.
 #   Checks PATH first, then /usr/bin/python3 so user-managed Python shims do not
 #   hide APT-provided desktop bindings during clean installs.
-#   PYTHON_CANDIDATES may override the candidate list for tests.
+#   CFG_PYTHON_CANDIDATES may override the candidate list for tests.
 #   Args: $1 — module import name. Returns: 0 and prints the executable path.
 find_python_with_module() {
   local module="$1"
   local candidate
-  for candidate in ${PYTHON_CANDIDATES:-python3 /usr/bin/python3}; do
+  for candidate in ${CFG_PYTHON_CANDIDATES:-python3 /usr/bin/python3}; do
     if command -v "$candidate" >/dev/null 2>&1 &&
        "$candidate" -c "import ${module}" >/dev/null 2>&1; then
       command -v "$candidate"

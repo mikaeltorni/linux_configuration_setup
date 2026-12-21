@@ -6,7 +6,7 @@
 configure_kitty_shell_highlighting() {
   printf 'parameters=none\n' >&2
   local status=0
-  run_as_target env KITTY_BLE_ARCHIVE="${KITTY_BLE_ARCHIVE:-}" bash "$SCRIPT_DIR/scripts/kitty_shell_highlighting.sh" install || status=$?
+  run_as_target env CFG_KITTY_BLE_ARCHIVE="${CFG_KITTY_BLE_ARCHIVE:-}" bash "$SCRIPT_DIR/scripts/kitty_shell_highlighting.sh" install || status=$?
   printf '%s\n' "$status" >&2
   return "$status"
 }

@@ -6,9 +6,9 @@ CONFIG_DIR="$SCRIPT_DIR/configs"
 REAL_LOGROTATE="$(command -v logrotate)"
 TEST_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEST_DIR"' EXIT
-export LOG_RETENTION_ROOT="$TEST_DIR/root"
+export CFG_LOG_RETENTION_ROOT="$TEST_DIR/root"
 export RETENTION_CALLS="$TEST_DIR/calls"
-mkdir -p "$TEST_DIR/bin" "$LOG_RETENTION_ROOT/etc/logrotate.d"
+mkdir -p "$TEST_DIR/bin" "$CFG_LOG_RETENTION_ROOT/etc/logrotate.d"
 cat > "$TEST_DIR/bin/systemctl" <<'MOCK'
 #!/usr/bin/env bash
 printf 'systemctl %s\n' "$*" >> "$RETENTION_CALLS"
@@ -35,7 +35,7 @@ note_sudo_required() {
   printf '0\n' >&2
 }
 source "$SCRIPT_DIR/lib/log_retention.sh"
-cat > "$LOG_RETENTION_ROOT/etc/logrotate.d/rsyslog" <<'POLICY'
+cat > "$CFG_LOG_RETENTION_ROOT/etc/logrotate.d/rsyslog" <<'POLICY'
 /var/log/syslog
 /var/log/auth.log
 {
@@ -49,25 +49,25 @@ cat > "$LOG_RETENTION_ROOT/etc/logrotate.d/rsyslog" <<'POLICY'
     endscript
 }
 POLICY
-cp "$LOG_RETENTION_ROOT/etc/logrotate.d/rsyslog" "$TEST_DIR/original"
+cp "$CFG_LOG_RETENTION_ROOT/etc/logrotate.d/rsyslog" "$TEST_DIR/original"
 TEST_ROOT=0
 configure_log_retention
 [[ -s "$TEST_DIR/deferred" && ! -e "$RETENTION_CALLS" ]]
-[[ ! -e "$LOG_RETENTION_ROOT/etc/systemd/journald.conf.d/60-bounded-logs.conf" ]]
+[[ ! -e "$CFG_LOG_RETENTION_ROOT/etc/systemd/journald.conf.d/60-bounded-logs.conf" ]]
 ! detect_log_retention
 TEST_ROOT=1
 configure_log_retention
 detect_log_retention
-cmp "$TEST_DIR/original" "$LOG_RETENTION_ROOT/var/backups/log-retention/rsyslog.logrotate.original"
-policy="$LOG_RETENTION_ROOT/etc/logrotate.d/rsyslog"
+cmp "$TEST_DIR/original" "$CFG_LOG_RETENTION_ROOT/var/backups/log-retention/rsyslog.logrotate.original"
+policy="$CFG_LOG_RETENTION_ROOT/etc/logrotate.d/rsyslog"
 rg -q '^    daily$' "$policy"
 rg -q '^    maxsize 100M$' "$policy"
 rg -q '^    rotate 7$' "$policy"
 ! rg -q 'weekly|delaycompress' "$policy"
 rg -q '/var/log/auth.log' "$policy"
 rg -q '/usr/lib/rsyslog/rsyslog-rotate' "$policy"
-rg -q '^SystemMaxUse=512M$' "$LOG_RETENTION_ROOT/etc/systemd/journald.conf.d/60-bounded-logs.conf"
-rg -q '^OnCalendar=\*:0/15$' "$LOG_RETENTION_ROOT/etc/systemd/system/logrotate.timer.d/60-bounded-logs.conf"
+rg -q '^SystemMaxUse=512M$' "$CFG_LOG_RETENTION_ROOT/etc/systemd/journald.conf.d/60-bounded-logs.conf"
+rg -q '^OnCalendar=\*:0/15$' "$CFG_LOG_RETENTION_ROOT/etc/systemd/system/logrotate.timer.d/60-bounded-logs.conf"
 cp "$RETENTION_CALLS" "$TEST_DIR/first-calls"
 configure_log_retention
 cmp "$RETENTION_CALLS" "$TEST_DIR/first-calls"
@@ -93,5 +93,5 @@ source "$SCRIPT_DIR/installer/components.sh"
 [[ "${ISC_COMPONENTS[*]}" == *'log_retention|Bound system journal and syslog growth|on|configure_log_retention|detect_log_retention'* ]]
 listing="$(bash "$SCRIPT_DIR/install.sh" --list-components)"
 [[ "$listing" == *$'log_retention\t'* ]]
-[[ ! -e "$LOG_RETENTION_ROOT/etc/systemd/journald.conf.d/changed-by-listing" ]]
+[[ ! -e "$CFG_LOG_RETENTION_ROOT/etc/systemd/journald.conf.d/changed-by-listing" ]]
 printf 'PASS: non-root deferral, clean-root install, limits, hooks, backup, idempotence and invalid-policy preservation.\n'

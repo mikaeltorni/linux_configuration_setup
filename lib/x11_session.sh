@@ -2,11 +2,11 @@
 # Persistent GDM policy for the next login; never reloads or stops the session.
 
 # Save the target user's Ubuntu Xorg choice through AccountsService.
-# Parameters: none. TARGET_UID identifies the account; GDM_XSESSIONS_DIR supplies installed sessions.
+# Parameters: none. TARGET_UID identifies the account; CFG_GDM_XSESSIONS_DIR supplies installed sessions.
 # Returns: 0 when all saved preferences are verified; 1 when unavailable or unsuccessful.
 save_x11_account_session() {
   printf 'parameters=none\n'
-  local xsessions="${GDM_XSESSIONS_DIR:-/usr/share/xsessions}"
+  local xsessions="${CFG_GDM_XSESSIONS_DIR:-/usr/share/xsessions}"
   local account="/org/freedesktop/Accounts/User${TARGET_UID}"
   local method property value actual
   if [[ ! -f "$xsessions/ubuntu-xorg.desktop" ]] || ! command -v busctl >/dev/null 2>&1; then
@@ -72,12 +72,12 @@ gdm_x11_program() {
 }
 
 # Configure GDM to use X11, preserving unrelated settings.
-# Parameters: none. GDM_CUSTOM_CONF and GDM_XSESSIONS_DIR override system paths for tests.
+# Parameters: none. CFG_GDM_CUSTOM_CONF and CFG_GDM_XSESSIONS_DIR override system paths for tests.
 # Returns: 0 on success/root deferral; nonzero when prerequisites or the write fail.
 configure_x11_session() {
   printf 'parameters=none\n'
-  local configuration="${GDM_CUSTOM_CONF:-/etc/gdm3/custom.conf}"
-  local xsessions="${GDM_XSESSIONS_DIR:-/usr/share/xsessions}"
+  local configuration="${CFG_GDM_CUSTOM_CONF:-/etc/gdm3/custom.conf}"
+  local xsessions="${CFG_GDM_XSESSIONS_DIR:-/usr/share/xsessions}"
   local result=0 program
   if ! build_gdm_x11; then
     printf '1\n'
@@ -106,13 +106,13 @@ configure_x11_session() {
 }
 
 # Inspect the effective system policy rather than an installer receipt.
-# Parameters: none. GDM_CUSTOM_CONF overrides the system path for tests.
+# Parameters: none. CFG_GDM_CUSTOM_CONF overrides the system path for tests.
 # Returns: 0 when GDM is configured for X11; nonzero otherwise.
 detect_x11_session() {
   printf 'parameters=none\n'
   local result=0 program
   if program="$(gdm_x11_program)"; then
-    "$program" check "${GDM_CUSTOM_CONF:-/etc/gdm3/custom.conf}" >/dev/null 2>&1 || result=$?
+    "$program" check "${CFG_GDM_CUSTOM_CONF:-/etc/gdm3/custom.conf}" >/dev/null 2>&1 || result=$?
   else
     result=1
   fi

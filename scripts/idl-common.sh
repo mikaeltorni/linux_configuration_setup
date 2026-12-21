@@ -18,7 +18,7 @@ IDL_SCHEMA="org.gnome.desktop.session"
 IDL_KEY="idle-delay"
 # idle-delay is a uint32 counted in seconds; cap minutes so minutes*60 fits.
 IDL_MAX_MINUTES=$((4294967295 / 60))
-IDL_CONFIG_FILE="${IDL_CONFIG_FILE:-$HOME/.config/linux-configuration-setup/idle-timeout.env}"
+CFG_IDL_CONFIG_FILE="${CFG_IDL_CONFIG_FILE:-$HOME/.config/linux-configuration-setup/idle-timeout.env}"
 IDL_DEFAULT_IDLM_MINUTES=1
 
 # idl_require_minutes — validate a raw argument as a whole-minute count.
@@ -47,8 +47,8 @@ idl_require_minutes() {
 idl_config_get() {
   local key="$1" default="$2" value=""
   printf 'key=%s default=%s\n' "$key" "$default" >&2
-  if [ -f "$IDL_CONFIG_FILE" ]; then
-    value="$(sed -n "s/^${key}=//p" "$IDL_CONFIG_FILE" | tail -n 1)"
+  if [ -f "$CFG_IDL_CONFIG_FILE" ]; then
+    value="$(sed -n "s/^${key}=//p" "$CFG_IDL_CONFIG_FILE" | tail -n 1)"
   fi
   [ -n "$value" ] || value="$default"
   printf '%s\n' "$value"
@@ -60,13 +60,13 @@ idl_config_get() {
 idl_config_set() {
   local key="$1" value="$2" tmp
   printf 'key=%s value=%s\n' "$key" "$value" >&2
-  mkdir -p "$(dirname "$IDL_CONFIG_FILE")"
-  tmp="$(mktemp "${IDL_CONFIG_FILE}.XXXXXX")"
-  if [ -f "$IDL_CONFIG_FILE" ]; then
-    grep -v "^${key}=" "$IDL_CONFIG_FILE" > "$tmp" || true
+  mkdir -p "$(dirname "$CFG_IDL_CONFIG_FILE")"
+  tmp="$(mktemp "${CFG_IDL_CONFIG_FILE}.XXXXXX")"
+  if [ -f "$CFG_IDL_CONFIG_FILE" ]; then
+    grep -v "^${key}=" "$CFG_IDL_CONFIG_FILE" > "$tmp" || true
   fi
   printf '%s=%s\n' "$key" "$value" >> "$tmp"
-  mv "$tmp" "$IDL_CONFIG_FILE"
+  mv "$tmp" "$CFG_IDL_CONFIG_FILE"
   printf '0\n' >&2
   return 0
 }
