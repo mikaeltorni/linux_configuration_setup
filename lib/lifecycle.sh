@@ -21,13 +21,14 @@ detect_rtc() {
 }
 detect_clock_calendar()    { [ "$(cfg_get org.gnome.desktop.interface clock-show-weekday)" = "true" ]; }
 
-# Read the live focus policy so a changed preference overrides any receipt.
+# Verify strict GNOME focus and the launcher when Kitty is installed.
 # Parameters: none.
-# Returns: zero for strict focus, one otherwise.
+# Returns: zero when both checks pass, one otherwise.
 detect_new_window_focus() {
   printf 'parameters=none\n' >&2
   local status=1
-  if [[ "$(cfg_get org.gnome.desktop.wm.preferences focus-new-windows)" == "'strict'" ]]; then
+  if [[ "$(cfg_get org.gnome.desktop.wm.preferences focus-new-windows)" == "'strict'" ]] &&
+      run_as_target bash "$SCRIPT_DIR/scripts/kitty_focus_install.sh" detect "$TARGET_HOME"; then
     status=0
   fi
   printf '%s\n' "$status" >&2
@@ -135,13 +136,14 @@ uninstall_clock_calendar() {
   cfg_reset org.gnome.desktop.interface clock-show-date
 }
 
-# Restore GNOME's default policy for focusing new windows.
+# Restore the previous Kitty launcher and GNOME window focus default.
 # Parameters: none.
-# Returns: the status of resetting the target user's preference.
+# Returns: zero on success or the failed restoration status.
 uninstall_new_window_focus() {
   printf 'parameters=none\n' >&2
   local status=0
-  run_as_target gsettings reset org.gnome.desktop.wm.preferences focus-new-windows || status=$?
+  run_as_target bash "$SCRIPT_DIR/scripts/kitty_focus_install.sh" remove "$TARGET_HOME" &&
+    run_as_target gsettings reset org.gnome.desktop.wm.preferences focus-new-windows || status=$?
   printf '%s\n' "$status" >&2
   return "$status"
 }

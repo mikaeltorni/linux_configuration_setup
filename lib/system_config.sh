@@ -45,13 +45,14 @@ configure_clock_calendar() {
   user_gsettings_set_if_key_exists org.gnome.desktop.calendar show-weekdate true
 }
 
-# Ask Mutter to leave focus with the current app when a new window appears.
+# Prevent first-map focus and Kitty’s additional activation request.
 # Parameters: none.
-# Returns: zero if the target desktop reports strict focus after the write.
+# Returns: zero if the target desktop and optional Kitty launcher are configured.
 configure_new_window_focus() {
   printf 'parameters=none\n' >&2
   local status=0
   run_as_target gsettings set org.gnome.desktop.wm.preferences focus-new-windows strict &&
+    run_as_target bash "$SCRIPT_DIR/scripts/kitty_focus_install.sh" install "$TARGET_HOME" &&
     detect_new_window_focus || status=$?
   printf '%s\n' "$status" >&2
   return "$status"
