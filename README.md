@@ -266,6 +266,14 @@ The default-on `gnome_shell_reload` component installs a GNOME Shell 46
 X11 extension, the restart command and its warning sound. The in-place
 restart preserves running X11 applications.
 
+Before restarting, the extension moves windows from other workspaces to the
+active one, then returns them once startup completes. This avoids Mutter
+restacking every window again for each hidden window, which is slow on NVIDIA.
+Dynamic workspaces are left alone because emptied ones would be removed.
+
+If the desktop stays frozen after a restart, switch to a text console with
+`Ctrl+Alt+F3` and back with `Ctrl+Alt+F2`.
+
 Install or update this component as the desktop user:
 
 ```bash
