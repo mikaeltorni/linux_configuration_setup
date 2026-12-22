@@ -565,6 +565,13 @@ exit 0
 GE
 chmod +x "$TEST_HOME/bin/gnome-extensions"
 
+# Without this stub, configure would ask the live Shell to enable the extension.
+cat >"$TEST_HOME/bin/gdbus" <<'GD'
+#!/usr/bin/env bash
+exit 0
+GD
+chmod +x "$TEST_HOME/bin/gdbus"
+
 # Minimal installer environment
 TARGET_HOME="$TEST_HOME/user"
 TARGET_USER="$(id -un)"
