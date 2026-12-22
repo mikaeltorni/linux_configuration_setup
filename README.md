@@ -485,6 +485,7 @@ bash tests/test_new_window_focus.sh
 bash tests/test_shell_helpers.sh
 bash tests/test_active_monitor_placement.sh
 cargo test
+bash tests/test_build_target_dir.sh
 python3 -m unittest discover -s tests -p 'test_*.py'
 ```
 
