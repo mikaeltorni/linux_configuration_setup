@@ -161,6 +161,7 @@ variables (`PATH`, `HOME`, `XDG_*`, …).
 | `CFG_STALL_STATE_DIR` | Desktop-stall capture state directory | `$XDG_STATE_HOME/desktop-stall` | `scripts/desktop_stall_capture.sh` |
 | `CFG_STALL_COOLDOWN_SEC` | Minimum seconds between stall dumps | `60` | `scripts/desktop_stall_capture.sh` |
 | `CFG_STALL_DFP_THRESHOLD` | DFP probe-loop events within the window that trigger a dump | `5` | `scripts/desktop_stall_capture.sh` |
+| `CFG_STALL_RECORD_CMD` | Recorder started after a GNOME Shell restart | `~/.local/libexec/linux-configuration-setup/desktop-restart-record` | `scripts/desktop_stall_capture.sh` |
 | `CFG_STALL_JOURNAL_CMD` | Journal follow command used during a stall episode | `journalctl -f -n 0 --no-pager -o short-iso` | `scripts/desktop_stall_capture.sh` |
 | `CFG_SCRIPT_DIR` | Checkout path injected as `Environment=` into the installed user systemd units (`dash-to-panel-reapply.service`, `desktop-stall-capture.service`) | installer checkout | written by `lib/dash_to_panel.sh`, `lib/desktop_stall.sh`; read by `scripts/reapply_dash_to_panel.sh`, `scripts/desktop_stall_capture.sh` |
 | `CFG_IDL_CONFIG_FILE` | Idle-timeout state file (`IDL_MINUTES`/`IDLM_MINUTES`) | `~/.config/linux-configuration-setup/idle-timeout.env` | `scripts/idl-common.sh` |
@@ -273,6 +274,19 @@ Dynamic workspaces are left alone because emptied ones would be removed.
 
 If the desktop stays frozen after a restart, switch to a text console with
 `Ctrl+Alt+F3` and back with `Ctrl+Alt+F2`.
+
+The `desktop_stall_capture` component records the display for 90 seconds after
+each Shell restart and keeps the newest 20 recordings in
+`~/.local/state/desktop-stall/restarts/`. A recording holds times, counters and
+the names of changed screen areas, not screen contents. After a freeze, compare
+the rows from before the console switch:
+
+- `changed` lists areas: X was still receiving new frames, so the fault lies
+  between X and the monitors.
+- `changed` stays `-` while `shell_cpu_ticks` rises: the Shell was running but
+  its frames did not reach X.
+- `shell_cpu_ticks` stands still or `x_reply_ms` is high: the Shell or the X
+  server was blocked.
 
 Install or update this component as the desktop user:
 
@@ -645,7 +659,7 @@ or none, and **Enter** installs the selection. Components:
 | `dark_mode` | Color scheme and themes (override with `CFG_DESKTOP_COLOR_SCHEME`) | on |
 | `mouse_accel` | Disable mouse acceleration | on |
 | `hide_hotplug_joysticks` | Hide Crosswind/test uinput from Xorg (NVIDIA lag) | on |
-| `desktop_stall_capture` | Log rare NVIDIA/input desktop stall episodes | on |
+| `desktop_stall_capture` | Log rare NVIDIA/input desktop stall episodes and record the display after Shell restarts | on |
 | `seagate_mount` | Mount Seagate-labelled disks at desktop login | on |
 | `favorites` | Dock favorite apps (override with `CFG_FAVORITES_APPS`) | on |
 | `cursor_theme` | Purple cross cursor theme (override with `CFG_CURSOR_SOURCE_FILE`) | on |
