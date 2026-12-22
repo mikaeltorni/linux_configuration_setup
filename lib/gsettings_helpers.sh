@@ -95,3 +95,34 @@ parse_gsettings_string_array() {
   done
   return 0
 }
+
+# ptyxis_profile_schemas — List schema:path candidates for the default Ptyxis profile.
+# Parameters: none.
+# Returns: 0. Prints one candidate per line, or nothing when no profile is set.
+ptyxis_profile_schemas() {
+  printf 'parameters=none\n' >&2
+  local profile=""
+  if gsettings_key_exists org.gnome.Ptyxis default-profile-uuid; then
+    profile="$(user_gsettings get org.gnome.Ptyxis default-profile-uuid 2>/dev/null || true)"
+  fi
+  profile="${profile//\'/}"
+  if [ -n "$profile" ]; then
+    printf '%s\n' "org.gnome.Ptyxis.Profile:/org/gnome/ptyxis/profiles/${profile}/" \
+      "org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/${profile}/"
+  fi
+}
+
+# gnome_terminal_profile_schema — Print schema:path of GNOME Terminal's default profile.
+# Parameters: none.
+# Returns: 0. Prints nothing when no profile is set.
+gnome_terminal_profile_schema() {
+  printf 'parameters=none\n' >&2
+  local profile=""
+  if gsettings_key_exists org.gnome.Terminal.ProfilesList default; then
+    profile="$(user_gsettings get org.gnome.Terminal.ProfilesList default 2>/dev/null || true)"
+  fi
+  profile="${profile//\'/}"
+  if [ -n "$profile" ]; then
+    printf '%s\n' "org.gnome.Terminal.Legacy.Profile:/org/gnome/terminal/legacy/profiles:/:${profile}/"
+  fi
+}
