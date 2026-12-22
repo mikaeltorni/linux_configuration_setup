@@ -76,7 +76,9 @@ peak = max(abs(value) for value in samples)
 assert 1700 <= peak <= 2000, peak
 WAV
 
-gnome-shell --x11 --sm-disable >"$scratch/shell.log" 2>&1 &
+gsettings set org.gnome.mutter dynamic-workspaces false
+gsettings set org.gnome.desktop.wm.preferences num-workspaces 4
+MUTTER_DEBUG=stack gnome-shell --x11 --sm-disable >"$scratch/shell.log" 2>&1 &
 shell_pid=$!
 
 # Read the current GNOME Shell owner on the private bus.
@@ -109,6 +111,36 @@ for ((i = 0; i < 40; i++)); do
   if busctl --user introspect org.gnome.Shell "$path" "$interface" 2>/dev/null | grep -q "^.Restart "; then break; fi
   sleep .1
 done
+# Read the workspace of every test window.
+# Parameters: none. Returns: one "window workspace" line per window on stdout.
+window_workspaces() {
+  printf 'parameters=none\n' >&2
+  local id result=''
+  for id in "${spread[@]}"; do
+    result+="$id $(xdotool get_desktop_for_window "$id" 2>/dev/null || printf 'missing')"$'\n'
+  done
+  printf '%s' "$result" | tee /dev/stderr
+}
+
+# Interleave windows of the active workspace with windows of two others.
+spread=()
+for ((n = 0; n < 16; n++)); do
+  xmessage -name "spread-$n" -buttons OK:0 "Window $n" >/dev/null 2>&1 &
+  id=''
+  for ((i = 0; i < 50; i++)); do
+    id="$(xdotool search --onlyvisible --classname "^spread-$n\$" 2>/dev/null)" && break
+    sleep .1
+  done
+  [[ -n "$id" ]]
+  spread+=("$id")
+done
+for ((n = 0; n < 16; n += 2)); do
+  xdotool set_desktop_for_window "${spread[n]}" "$((1 + n / 2 % 2))"
+done
+sleep 1
+workspaces_before="$(window_workspaces 2>/dev/null)"
+[[ "$(awk '{print $2}' <<<"$workspaces_before" | sort | uniq -c | xargs)" == '8 0 4 1 4 2' ]]
+
 # Mock audio while exercising the installed script against the real private Shell.
 restart="$HOME/.local/bin/gnome-shell-reload"
 [[ -x "$restart" ]] || { printf 'Installer did not deploy %s\n' "$restart" >&2; exit 1; }
@@ -159,6 +191,17 @@ done
 [[ -n "$after" && "$after" != "$before" ]]
 busctl --user introspect org.gnome.Shell "$path" "$interface" | grep "^.Restart "
 kill -0 "$client_pid"
+for ((i = 0; i < 50; i++)); do
+  workspaces_after="$(window_workspaces 2>/dev/null)"
+  [[ "$workspaces_after" == "$workspaces_before" ]] && break
+  sleep .1
+done
+diff <(printf '%s\n' "$workspaces_before") <(printf '%s\n' "$workspaces_after")
+# Restacks of mapped windows wait for a display frame on NVIDIA, so startup must not
+# lower every visible window again for each window of another workspace.
+restacks="$(awk '/Running GNOME Shell/ {n = 0} /Predicting: (RAISE_ABOVE|LOWER_BELOW)/ {n++} END {print n + 0}' "$scratch/shell.log")"
+printf 'Startup restacks: %s\n' "$restacks"
+((restacks < 60)) || { printf 'Too many startup restacks: %s\n' "$restacks" >&2; exit 1; }
 xwininfo -id "$window" | grep -q "Map State: IsViewable"
 [[ "$(gsettings get org.gnome.shell disable-user-extensions)" == false ]]
 [[ "$(gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell \
