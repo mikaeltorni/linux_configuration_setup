@@ -151,7 +151,7 @@ variables (`PATH`, `HOME`, `XDG_*`, …).
 | `CFG_KITTY_IGNORE_APOSTROPHE` | `on` consumes unmodified apostrophes outside tmux; `off` removes the filter | `on` | `lib/kitty_input.sh` |
 | `CFG_HIDE_NOTIFICATION_BANNERS` | `on` hides only the screenshot-done notification and keeps all other banners visible; `off` keeps stock notifications | `on` | `lib/system_config.sh`, `lib/screenshot_no_notification.sh` |
 | `CFG_DISABLE_AUTO_LOCK` | `on` disables screen auto-lock/idle activation; `off` keeps stock lock behavior | `on` | `lib/system_config.sh` |
-| `CFG_DISABLE_USER_EXTENSIONS` | `on` writes `disable-user-extensions=false`; `off` skips the write | `on` | `lib/active_monitor.sh` |
+| `CFG_DISABLE_USER_EXTENSIONS` | `on` writes `disable-user-extensions=false`; `off` skips the write | `on` | `lib/user_extensions.sh` |
 | `CFG_PASSWORDLESS_KEYRING` | `on` migrates the login keyring to prompt-free; `off` keeps it password-protected | `on` | `lib/keyring.sh`, `lib/keyring_helpers.sh` |
 | `CFG_CURSOR_SOURCE_FILE` | Path to your own cursor image | bundled `purple_cross.cur` | `lib/cursor_theme_helpers.sh` (via `resolve_user_value`) |
 | `CFG_DASH_TO_PANEL_EXTENSION_ID` | Dash-to-Panel extension UUID to install | `dash-to-panel@jderose9.github.com` | `lib/dash_to_panel.sh` |
@@ -497,6 +497,7 @@ linux_configuration_setup/
 │   ├── helpers.sh          # Repository-specific helpers and Python selection
 │   ├── logging.sh          # Centralized logging with levels
 │   ├── gsettings_helpers.sh  # GSettings/dconf helper functions
+│   ├── user_extensions.sh    # Shared disable-user-extensions policy
 │   ├── lcs_bin.sh            # Resolves/builds the lcs-tools Rust helper
 │   ├── system_config.sh      # RTC, clock, lock, immediate restart, dark mode, mouse accel
 │   ├── autostart.sh          # Unified master-selected application startup

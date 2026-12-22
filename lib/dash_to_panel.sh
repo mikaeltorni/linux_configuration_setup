@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/desktop_tools.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/user_extensions.sh"
 # dash_to_panel.sh - Dash-to-Panel desktop layout (moved here from the taskbar
 # system-monitor repo so panel/desktop behavior lives with the rest of the GNOME
 # configuration). Self-contained: it downloads the pinned Dash-to-Panel build
@@ -127,33 +128,6 @@ d2p_download_install() {
     fi
     lcs_bin patch-metadata "$ext_dir/metadata.json" "$shell_version" 9999 || true
   fi
-}
-
-# due_write_disable_user_extensions — write
-# `gsettings set org.gnome.shell disable-user-extensions false` for the target
-# user, honoring the CFG_DISABLE_USER_EXTENSIONS installer env option: on (the
-# default when unset) performs the write; off skips the write with a log line;
-# any other value is rejected and nothing is written.
-# Parameters: none.
-# Returns: 0 when the write ran or was skipped; 2 when CFG_DISABLE_USER_EXTENSIONS
-#   has an invalid value; otherwise the gsettings exit status.
-due_write_disable_user_extensions() {
-  local requested_state="${CFG_DISABLE_USER_EXTENSIONS:-on}"
-  case "$requested_state" in
-    on)
-      run_as_target gsettings set org.gnome.shell disable-user-extensions false
-      ;;
-    off)
-      log "info" "CFG_DISABLE_USER_EXTENSIONS=off: skipping org.gnome.shell disable-user-extensions=false write"
-      msg "Keeping org.gnome.shell disable-user-extensions unchanged (CFG_DISABLE_USER_EXTENSIONS=off)"
-      return 0
-      ;;
-    *)
-      msg "Invalid CFG_DISABLE_USER_EXTENSIONS value '$requested_state' (expected on or off)"
-      log "error" "Invalid CFG_DISABLE_USER_EXTENSIONS value: $requested_state"
-      return 2
-      ;;
-  esac
 }
 
 # Request the installed panel and hand off from Ubuntu Dock.
