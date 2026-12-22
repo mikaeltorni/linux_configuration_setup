@@ -167,14 +167,14 @@ if [ -n "$d2p_hits" ]; then
 else
   pass "no privacy/location/reporting/remote-desktop/firewall/automount/camera/mic writes exist"
 fi
-# disable-user-extensions=false is only written by extension components
-# (dash_to_panel / active_monitor_placement), both default-on components.
+# disable-user-extensions=false is only written by the shared policy that the
+# dash_to_panel and active_monitor components call, both default-on components.
 dupe_hits="$(printf '%s\n' "$other_hits" | grep 'disable-user-extensions' || true)"
 echo "$dupe_hits" | sed 's/^/    /'
 dupe_files="$(printf '%s\n' "$dupe_hits" | cut -d: -f1 | sort -u)"
 for f in $dupe_files; do
   case "$f" in
-    */lib/dash_to_panel.sh|*/lib/active_monitor.sh) pass "disable-user-extensions write in $f is component-owned" ;;
+    */lib/user_extensions.sh) pass "disable-user-extensions write in $f is component-owned" ;;
     *) fail "disable-user-extensions write outside component-owned files: $f" ;;
   esac
 done
@@ -182,7 +182,8 @@ done
 # CFG_DISABLE_USER_EXTENSIONS env option (default on; off skips with a log line;
 # any other value is rejected) via due_write_disable_user_extensions.
 for f in "$SCRIPT_DIR/lib/dash_to_panel.sh" "$SCRIPT_DIR/lib/active_monitor.sh"; do
-  if grep -q 'CFG_DISABLE_USER_EXTENSIONS' "$f" && grep -q 'due_write_disable_user_extensions' "$f"; then
+  if grep -q 'CFG_DISABLE_USER_EXTENSIONS' "$SCRIPT_DIR/lib/user_extensions.sh" &&
+     grep -Eq '^[[:space:]]+due_write_disable_user_extensions( |$)' "$f"; then
     pass "disable-user-extensions write in $f is gated by CFG_DISABLE_USER_EXTENSIONS"
   else
     fail "disable-user-extensions write in $f is gated by CFG_DISABLE_USER_EXTENSIONS"

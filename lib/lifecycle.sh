@@ -291,25 +291,14 @@ uninstall_terminal_theme() {
   cfg_reset org.gnome.Console theme
   cfg_reset org.gnome.Ptyxis interface-style
 
-  local ptyxis_profile="" profile_id="" schema=""
-  if gsettings_key_exists org.gnome.Ptyxis default-profile-uuid; then
-    ptyxis_profile="$(user_gsettings get org.gnome.Ptyxis default-profile-uuid 2>/dev/null || true)"
-  fi
-  ptyxis_profile="${ptyxis_profile//\'/}"
-  if [ -n "$ptyxis_profile" ]; then
-    for schema in "org.gnome.Ptyxis.Profile:/org/gnome/ptyxis/profiles/${ptyxis_profile}/" \
-                  "org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/${ptyxis_profile}/"; do
-      cfg_reset "$schema" bold-is-bright
-      cfg_reset "$schema" palette
-    done
-  fi
+  local schema=""
+  while IFS= read -r schema; do
+    cfg_reset "$schema" bold-is-bright
+    cfg_reset "$schema" palette
+  done < <(ptyxis_profile_schemas)
 
-  if gsettings_key_exists org.gnome.Terminal.ProfilesList default; then
-    profile_id="$(user_gsettings get org.gnome.Terminal.ProfilesList default 2>/dev/null || true)"
-  fi
-  profile_id="${profile_id//\'/}"
-  if [ -n "$profile_id" ]; then
-    schema="org.gnome.Terminal.Legacy.Profile:/org/gnome/terminal/legacy/profiles:/:${profile_id}/"
+  schema="$(gnome_terminal_profile_schema)"
+  if [ -n "$schema" ]; then
     cfg_reset "$schema" use-theme-colors
     cfg_reset "$schema" background-color
     cfg_reset "$schema" foreground-color

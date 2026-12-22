@@ -16,6 +16,8 @@
 #
 # The extension is the system-wide fix; the helper remains for script callers.
 
+source "$(dirname "${BASH_SOURCE[0]}")/user_extensions.sh"
+
 ACTIVE_MONITOR_HELPER_NAME="pin-window-to-active-monitor.sh"
 ACTIVE_MONITOR_HELPER_SRC="$SCRIPT_DIR/scripts/$ACTIVE_MONITOR_HELPER_NAME"
 ACTIVE_MONITOR_EXT_UUID="active-monitor-placement@local"
@@ -44,33 +46,6 @@ _active_monitor_strv_edit() {
     source "$SCRIPT_DIR/lib/gsettings_helpers.sh"
   fi
   strv_edit "$@"
-}
-
-# due_write_disable_user_extensions — write
-# `gsettings set org.gnome.shell disable-user-extensions false` for the target
-# user, honoring the CFG_DISABLE_USER_EXTENSIONS installer env option: on (the
-# default when unset) performs the write; off skips the write with a log line;
-# any other value is rejected and nothing is written.
-# Parameters: none.
-# Returns: 0 when the write ran or was skipped; 2 when CFG_DISABLE_USER_EXTENSIONS
-#   has an invalid value; otherwise the gsettings exit status.
-due_write_disable_user_extensions() {
-  local requested_state="${CFG_DISABLE_USER_EXTENSIONS:-on}"
-  case "$requested_state" in
-    on)
-      run_as_target gsettings set org.gnome.shell disable-user-extensions false
-      ;;
-    off)
-      log "info" "CFG_DISABLE_USER_EXTENSIONS=off: skipping org.gnome.shell disable-user-extensions=false write"
-      msg "Keeping org.gnome.shell disable-user-extensions unchanged (CFG_DISABLE_USER_EXTENSIONS=off)"
-      return 0
-      ;;
-    *)
-      msg "Invalid CFG_DISABLE_USER_EXTENSIONS value '$requested_state' (expected on or off)"
-      log "error" "Invalid CFG_DISABLE_USER_EXTENSIONS value: $requested_state"
-      return 2
-      ;;
-  esac
 }
 
 # _active_monitor_deploy_helper — copy the pin-window CLI helper to ~/.local/bin.

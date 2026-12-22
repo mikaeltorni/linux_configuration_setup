@@ -158,32 +158,20 @@ configure_terminal_dark_theme() {
   user_gsettings_set_if_key_exists org.gnome.Console theme "'dark'"
   user_gsettings_set_if_key_exists org.gnome.Ptyxis interface-style "'dark'"
   
-  local ptyxis_profile=""
-  if gsettings_key_exists org.gnome.Ptyxis default-profile-uuid; then
-    ptyxis_profile="$(user_gsettings get org.gnome.Ptyxis default-profile-uuid 2>/dev/null || true)"
-  fi
-  ptyxis_profile="${ptyxis_profile//\'/}"
-  if [ -n "$ptyxis_profile" ]; then
-    for schema in "org.gnome.Ptyxis.Profile:/org/gnome/ptyxis/profiles/${ptyxis_profile}/" \
-                  "org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/${ptyxis_profile}/"; do
-      if gsettings_key_exists "$schema" bold-is-bright; then
-        user_gsettings set "$schema" bold-is-bright true || true
-      fi
-      if gsettings_key_exists "$schema" palette; then
-        user_gsettings set "$schema" palette "'One Half Black'" || \
-          user_gsettings set "$schema" palette "'linux'" || \
-          user_gsettings set "$schema" palette "'gnome-high-contrast'" || true
-      fi
-    done
-  fi
-  
-  local profile_id="" schema=""
-  if gsettings_key_exists org.gnome.Terminal.ProfilesList default; then
-    profile_id="$(user_gsettings get org.gnome.Terminal.ProfilesList default 2>/dev/null || true)"
-  fi
-  profile_id="${profile_id//\'/}"
-  if [ -n "$profile_id" ]; then
-    schema="org.gnome.Terminal.Legacy.Profile:/org/gnome/terminal/legacy/profiles:/:${profile_id}/"
+  local schema=""
+  while IFS= read -r schema; do
+    if gsettings_key_exists "$schema" bold-is-bright; then
+      user_gsettings set "$schema" bold-is-bright true || true
+    fi
+    if gsettings_key_exists "$schema" palette; then
+      user_gsettings set "$schema" palette "'One Half Black'" || \
+        user_gsettings set "$schema" palette "'linux'" || \
+        user_gsettings set "$schema" palette "'gnome-high-contrast'" || true
+    fi
+  done < <(ptyxis_profile_schemas)
+
+  schema="$(gnome_terminal_profile_schema)"
+  if [ -n "$schema" ]; then
     user_gsettings_set_if_key_exists "$schema" use-theme-colors false
     user_gsettings_set_if_key_exists "$schema" background-color "'rgb(0,0,0)'"
     user_gsettings_set_if_key_exists "$schema" foreground-color "'rgb(255,255,255)'"

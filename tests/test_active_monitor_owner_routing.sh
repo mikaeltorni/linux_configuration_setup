@@ -28,7 +28,7 @@ export ISC_LOG_DIR="$scratch/log" INSTALLER_NO_REBOOT=1
 unset CFG_ACTIVE_MONITOR_PLACEMENT_DIR ISC_COMPONENT_LIB_DIR ISC_FUNCTIONS_DIR
 install="$scratch/config-owner/install.sh"
 # Copy the code under test to keep the fixture identical before and after edits.
-cp "$root"/lib/{active_monitor,lifecycle}.sh "$scratch/config-owner/lib/"
+cp "$root"/lib/{active_monitor,lifecycle,user_extensions}.sh "$scratch/config-owner/lib/"
 bash "$install" --select active_monitor_placement > "$scratch/selection" 2>&1
 test -f "$HOME/installed" || { printf 'Standalone owner was not called\n' >&2; exit 1; }
 [[ "$(bash "$install" --detect 2>/dev/null)" == *$'active_monitor_placement\tinstalled'* ]]
