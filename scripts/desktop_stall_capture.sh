@@ -19,6 +19,8 @@ DFP_THRESHOLD="${CFG_STALL_DFP_THRESHOLD:-5}"
 LAST_DUMP_EPOCH=0
 DFP_SECOND=""
 DFP_COUNT=0
+RECORD_CMD="${CFG_STALL_RECORD_CMD:-$HOME/.local/libexec/linux-configuration-setup/desktop-restart-record}"
+RECORD_PID=""
 
 if [[ -n "${CFG_SCRIPT_DIR:-}" && -f "${CFG_SCRIPT_DIR}/lib/logging.sh" ]]; then
   # shellcheck source=/dev/null
@@ -90,10 +92,27 @@ dump_episode() {
   _stall_log "dumped episode $dest ($reason)"
 }
 
+# start_restart_recording — record the display in the background, once at a time.
+#   Parameters: none. Returns: 0, also when the recorder is missing or running.
+start_restart_recording() {
+  printf 'parameters=none\n' >&2
+  if [[ -x "$RECORD_CMD" ]] && ! { [[ -n "$RECORD_PID" ]] && kill -0 "$RECORD_PID" 2>/dev/null; }; then
+    mkdir -p "$STATE_DIR"
+    "$RECORD_CMD" "$STATE_DIR/restarts" </dev/null >"$STATE_DIR/restart-record.log" 2>&1 &
+    RECORD_PID=$!
+    _stall_log "recording the display after a GNOME Shell restart"
+  fi
+  printf '0\n' >&2
+  return 0
+}
+
 # process_journal_line — classify one journal line and dump on a stall trigger.
 #   Args: $1 journal line. Returns: 0.
 process_journal_line() {
   local line="$1"
+  if [[ "$line" == *"Unregistered Authentication Agent for unix-session"* ]]; then
+    start_restart_recording
+  fi
   local second
 
   if [[ "$line" == *"DFP-0): connected"* ]]; then

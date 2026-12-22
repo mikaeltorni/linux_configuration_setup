@@ -12,6 +12,13 @@ dsc_helper_path() {
   printf '%s\n' "$TARGET_HOME/.local/libexec/linux-configuration-setup/desktop-stall-capture"
 }
 
+# dsc_recorder_path — Installed restart recorder path for TARGET_HOME.
+# Parameters: none. Returns: zero after printing the path.
+dsc_recorder_path() {
+  printf 'parameters=none\n' >&2
+  printf '%s\n' "$TARGET_HOME/.local/libexec/linux-configuration-setup/desktop-restart-record"
+}
+
 # dsc_unit_path — Installed systemd user unit path for TARGET_HOME.
 dsc_unit_path() {
   printf '%s\n' "$TARGET_HOME/.config/systemd/user/desktop-stall-capture.service"
@@ -39,6 +46,7 @@ configure_desktop_stall_capture() {
   run_as_target install -d -m 0755 "$libexec_dir" || return 1
   run_as_target install -d -m 0755 "$unit_dir" || return 1
   run_as_target install -m 0755 "$helper_src" "$helper_dest" || return 1
+  run_as_target install -m 0755 "$SCRIPT_DIR/scripts/desktop_restart_record.py" "$(dsc_recorder_path)" || return 1
   # The unit exports CFG_SCRIPT_DIR into the user's systemd environment; say so
   # when the variable already exists on this system before the unit is written.
   notice_existing_env_var CFG_SCRIPT_DIR "$unit_dest"
@@ -54,12 +62,14 @@ configure_desktop_stall_capture() {
     log error "configure_desktop_stall_capture: enable --now failed"
     return 1
   fi
+  # A watcher that was already running keeps the old script until it restarts.
+  run_as_target systemctl --user restart desktop-stall-capture.service || return 1
   log info "configure_desktop_stall_capture: enabled desktop-stall-capture.service"
 }
 
 # detect_desktop_stall_capture — true when the helper and user unit are present.
 detect_desktop_stall_capture() {
-  [ -x "$(dsc_helper_path)" ] && [ -f "$(dsc_unit_path)" ]
+  [ -x "$(dsc_helper_path)" ] && [ -x "$(dsc_recorder_path)" ] && [ -f "$(dsc_unit_path)" ]
 }
 
 # uninstall_desktop_stall_capture — disable and remove the watcher.
@@ -71,6 +81,6 @@ uninstall_desktop_stall_capture() {
   msg "Removing desktop stall capture ($unit_dest)"
   log info "uninstall_desktop_stall_capture: disabling $unit_dest"
   run_as_target systemctl --user disable --now desktop-stall-capture.service >/dev/null 2>&1 || true
-  run_as_target rm -f "$helper_dest" "$unit_dest"
+  run_as_target rm -f "$helper_dest" "$unit_dest" "$(dsc_recorder_path)"
   run_as_target systemctl --user daemon-reload || true
 }

@@ -81,9 +81,59 @@ dump_now_writes_episode_file() {
   [ "$count" -ge 1 ] && [[ "$latest" == episodes/* ]]
 }
 
+# A Shell restart line starts one recording; repeats while it runs do not.
+# Parameters: none. Returns: zero when exactly one recording started.
+shell_restart_starts_one_recording() {
+  printf 'parameters=none\n' >&2
+  local tmp status=0 line; tmp=$(mktemp -d)
+  printf '#!/usr/bin/env bash\necho "$1" >> "%s/calls"\nexec sleep 2\n' "$tmp" > "$tmp/record"
+  chmod +x "$tmp/record"
+  line="2026-12-22T10:14:46+02:00 host polkitd[1]: Unregistered Authentication Agent for unix-session:2 (system bus name :1.1)"
+  (
+    export CFG_STALL_STATE_DIR="$tmp" CFG_STALL_RECORD_CMD="$tmp/record"
+    # shellcheck source=/dev/null
+    source "$ROOT_DIR/scripts/desktop_stall_capture.sh"
+    process_journal_line "${line/Unregistered/Registered}"
+    process_journal_line "$line"
+    process_journal_line "$line"
+    sleep 0.5
+  ) || status=1
+  [[ "$(cat "$tmp/calls" 2>/dev/null)" == "$tmp/restarts" ]] || status=1
+  rm -rf "$tmp"
+  printf '%s\n' "$status" >&2
+  return "$status"
+}
+
+# The recorder notices a screen change on a private X server.
+# Parameters: none. Returns: zero when samples and a changed region are written.
+recorder_writes_screen_changes() {
+  printf 'parameters=none\n' >&2
+  local tmp status=0 server display file xvfb="${XVFB:-$(command -v Xvfb || true)}"
+  if [[ -z "$xvfb" ]]; then
+    printf 'SKIP: Xvfb is not installed\n' >&2
+    return 0
+  fi
+  tmp=$(mktemp -d)
+  "$xvfb" -displayfd 9 -screen 0 800x600x24 -nolisten tcp 9> "$tmp/display" 2>/dev/null &
+  server=$!
+  for _ in {1..50}; do [[ -s "$tmp/display" ]] && break; sleep 0.1; done
+  display=":$(tr -d '\n' < "$tmp/display")"
+  ( sleep 1.5; DISPLAY="$display" xsetroot -solid red ) &
+  DISPLAY="$display" timeout 20 python3 "$ROOT_DIR/scripts/desktop_restart_record.py" "$tmp/out" --seconds 3 2>/dev/null || status=1
+  file=$(find "$tmp/out" -name '*.tsv' 2>/dev/null | head -1)
+  [[ -n "$file" ]] && (( $(grep -vc '^#' "$file") >= 4 )) && grep -q '/middle' "$file" || status=1
+  kill "$server" 2>/dev/null || true
+  wait 2>/dev/null || true
+  rm -rf "$tmp"
+  printf '%s\n' "$status" >&2
+  return "$status"
+}
+
 check "DFP loop at threshold dumps an episode" dfp_loop_dumps_once_over_threshold
 check "interceptor udev add dumps an episode" interceptor_hotplug_dumps
 check "--dump-now writes an episode file" dump_now_writes_episode_file
+check "Shell restart starts one recording" shell_restart_starts_one_recording
+check "recorder writes screen changes" recorder_writes_screen_changes
 
 echo
 echo "Results: $passed passed, $failed failed"
