@@ -74,7 +74,7 @@ are the same IDs used by the terminal menu and programmatic actions.
 | `bash install.sh --detect` | Print `ID<TAB>installed` or `ID<TAB>absent`. |
 | `bash install.sh --export-selection` | Print selection JSON without applying it. |
 
-The shared interface also accepts `--config NAME` (an installation JSON name
+The shared interface also accepts `--config NAME.json` (an installation JSON name
 or path) and `--auth` (explicit permission for authenticated component actions).
 `--config=NAME`, `--select=ID,...`, `--reconfigure=ID,...`,
 `--uninstall=ID,...` and `--configure-component=ID` are equivalent forms.
