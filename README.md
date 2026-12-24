@@ -147,7 +147,7 @@ It plays a warning sound, then restarts the shell in place; your applications ke
 
 ## Configuration and environment variables
 
-Set a variable in front of the install command:
+Set a variable in front of the install command: With `sudo`, put it after the word `sudo`, for example `sudo CFG_LOG_LEVEL=debug bash install.sh`. If the setting is not given, some components ask for it in the terminal.
 
 ```bash
 CFG_DESKTOP_COLOR_SCHEME=light bash install.sh --select dark_mode
@@ -202,6 +202,10 @@ Look in the checkout's `.log/` directory. Review the run that matches the compon
 
 ## Related Linux setup projects
 
+This installer works without any of these projects.
+
+- [MT Stack](https://github.com/mikaeltorni/mt_stack) installs this and the related projects from one menu.
+- [Linux Installations Setup](https://github.com/mikaeltorni/linux_installations_setup) installs Kitty, tmux and the other applications configured here.
 - [Linux Active Monitor Placement](https://github.com/mikaeltorni/linux_active_monitor_placement): the standalone extension for opening windows on the pointer's monitor
 - [Linux Workspaces Setup](https://github.com/mikaeltorni/linux_workspaces_setup): workspaces and per-application window rules
 - [Ubuntu Hotkeys Setup](https://github.com/mikaeltorni/linux_hotkey_setup): GNOME keyboard shortcuts

@@ -129,8 +129,45 @@ the pinned ble.sh nightly `ble-nightly-20261031+1529427.tar.xz` into
 `~/.local/share/kitty-blesh` (`CFG_KITTY_BLE_ARCHIVE` / `BLE_VERSION` overrides for
 testing).
 
-Named selections live in `installation_configs/` (`default.json`, `empty.json`,
-`--config NAME`); each component entry carries `on`, `favorite`, `startup`,
-`sticky`, `uninstall`, `workspace`, `config_value` flags. Desktop-stall capture
+Desktop-stall capture
 tuning: `CFG_STALL_COOLDOWN_SEC` (60), `CFG_STALL_DFP_THRESHOLD`, `CFG_STALL_JOURNAL_CMD`,
 `CFG_STALL_STATE_DIR`.
+
+### Shared installer settings
+
+These come from the included installer framework. Most people never need them.
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `ISC_LOG_LEVEL` | `debug` | Detail level of the component log |
+| `ISC_LOG_DIR` | `.log/` in the checkout | Folder for the component log |
+| `ISC_LOG_NAME` | `installer_components.log` | File name of the component log |
+| `ISC_RECEIPT_DIR` | under `~/.local/state/isc/receipts/` | Folder recording which components were installed |
+| `XDG_STATE_HOME` | `~/.local/state` | Base folder for those records when `ISC_RECEIPT_DIR` is unset |
+
+## Saved selections
+
+A saved selection is a JSON file in `installation_configs/`. Use its full file
+name, including `.json`. If the name is not found, the installer logs a warning
+and uses the normal defaults, so check the spelling.
+
+```bash
+bash install.sh --config default.json
+```
+
+In a terminal this opens the menu with that selection loaded. Without a terminal
+it applies the selection directly.
+
+| File | Selection |
+| --- | --- |
+| `default.json` | Every component that is on by default |
+| `empty.json` | Nothing extra; components already installed stay selected |
+
+To make your own, change the selection in the menu and choose a new file name
+when asked to save. To check a file without installing, run
+`bash install.sh --config NAME.json --export-selection` without `sudo`.
+
+In the file, `on` set to `1` selects a component and `uninstall` set to `1`
+removes it. `favorite`, `startup`, `sticky` and `workspace` are desktop choices
+used by the MT Stack menu, and `config_value` holds the value from a component's
+settings screen.
