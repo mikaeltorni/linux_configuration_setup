@@ -5,7 +5,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HELPER="${KEYRING_SNAPSHOT_HELPER:-$(bash "$ROOT_DIR/scripts/build_lcs_tools.sh" --bin keyring-snapshot --print)}"
-ACTIVATOR="$ROOT_DIR/scripts/activate_passwordless_keyring.sh"
+ACTIVATOR="$(bash "$ROOT_DIR/scripts/build_lcs_tools.sh" --bin activate-passwordless-keyring --print)"
 UNIT="$ROOT_DIR/configs/systemd/passwordless-keyring-activation.service"
 UNLOCK_DROPIN="$ROOT_DIR/configs/systemd/gnome-keyring-daemon.service.d/passwordless-login-unlock.conf"
 SANDBOX="$(mktemp -d)"
@@ -20,8 +20,7 @@ rg -q 'passwordless_keyring\|Prompt-free login keyring \(skip with CFG_PASSWORDL
   "$ROOT_DIR/installer/components.sh"
 rg -q 'source "\$SCRIPT_DIR/lib/keyring.sh"' "$ROOT_DIR/install.sh"
 rg -q 'gnome-keyring-daemon --login' "$ROOT_DIR/lib/keyring.sh"
-rg -q 'install -m 0644 "\$logging_lib"' "$ROOT_DIR/lib/keyring.sh"
-rg -q 'source "\$script_dir/logging.sh"' "$ACTIVATOR"
+rg -q 'build_lcs_tools.sh.*--bin activate-passwordless-keyring' "$ROOT_DIR/lib/keyring.sh"
 rg -q 'dbus-run-session' "$ROOT_DIR/lib/keyring.sh"
 rg -q 'build_lcs_tools.sh.*--bin keyring-snapshot' "$ROOT_DIR/lib/keyring.sh" "$ROOT_DIR/lib/keyring_helpers.sh"
 # The container fallback builder image is pinned to an explicit Rust version.
@@ -58,7 +57,7 @@ if rg -q 'systemctl --user stop|kill|pkill|killall' "$ROOT_DIR/lib/keyring.sh"; 
   echo "keyring migration must not terminate the live desktop daemon" >&2
   exit 1
 fi
-if rg -q 'systemctl|kill|pkill|killall' "$ACTIVATOR"; then
+if rg -q 'Command|systemctl|kill' "$ROOT_DIR/src/keyring_activation.rs" "$ROOT_DIR/src/bin/activate-passwordless-keyring.rs"; then
   echo "keyring activation must not manage the live daemon" >&2
   exit 1
 fi
@@ -221,5 +220,32 @@ HOME="$NO_DEFAULT_HOME" XDG_STATE_HOME="$NO_DEFAULT_HOME/.local/state" "$ACTIVAT
 test "$(cat "$NO_DEFAULT_HOME/.local/share/keyrings/login.keyring")" = new
 test "$(cat "$NO_DEFAULT_HOME/.local/share/keyrings/default")" = login
 test "$(cat "$NO_DEFAULT_HOME"/.local/state/linux-configuration-setup/keyring-backups/*/login.keyring)" = old
+
+# The installer places the native activator and keeps the library of the Seagate helper.
+INSTALL_HOME="$SANDBOX/install"
+INSTALL_LOG="$SANDBOX/install.log"
+libexec="$INSTALL_HOME/.local/libexec/linux-configuration-setup"
+mkdir -p "$libexec"
+touch "$libexec/logging.sh"
+(
+  # Run file operations directly and only record service commands.
+  # Parameters: command and arguments. Returns: command status.
+  run_as_target() {
+    if [ "$1" = systemctl ]; then
+      printf '%s\n' "$*" >>"$INSTALL_LOG"
+    else
+      "$@"
+    fi
+  }
+  SCRIPT_DIR="$ROOT_DIR" TARGET_HOME="$INSTALL_HOME"
+  # shellcheck source=../lib/keyring.sh
+  source "$ROOT_DIR/lib/keyring.sh"
+  _install_keyring_activation
+)
+cmp "$ACTIVATOR" "$libexec/activate-passwordless-keyring"
+test "$(stat -c %a "$libexec/activate-passwordless-keyring")" = 700
+test -e "$libexec/logging.sh"
+test "$(cat "$INSTALL_LOG")" = "systemctl --user daemon-reload
+systemctl --user enable passwordless-keyring-activation.service"
 
 echo "passwordless keyring tests passed"

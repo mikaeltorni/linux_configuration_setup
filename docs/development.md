@@ -56,10 +56,10 @@ linux_configuration_setup/
 │   └── gnome_desktop.sh      # GNOME desktop config (favorites, terminal themes, display, extensions)
 ├── scripts/
 │   ├── pin-window-to-active-monitor.sh  # Move a window to the pointer's monitor
-│   ├── activate_passwordless_keyring.sh  # Next-boot keyring activator
 │   └── reapply_dash_to_panel.sh  # Graphical-login Dash-to-Panel enablement
 ├── src/                    # Rust programs: lcs-tools, gdm-x11, keyring-snapshot, desktop-config,
-│                           # desktop-stall-capture and desktop-restart-record
+│                           # desktop-stall-capture, desktop-restart-record
+│                           # and activate-passwordless-keyring
 ├── configs/
 │   ├── tmux/.tmux.conf            # tmux user defaults
 │   ├── uv/uv.toml                 # global rolling publication cutoff

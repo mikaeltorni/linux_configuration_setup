@@ -54,21 +54,19 @@ _build_passwordless_keyring() {
 
 # _install_keyring_activation — Install and enable the next-boot activation unit.
 _install_keyring_activation() {
-  local activator="$SCRIPT_DIR/scripts/activate_passwordless_keyring.sh"
-  local logging_lib="$SCRIPT_DIR/lib/logging.sh"
+  local activator
   local unit="$SCRIPT_DIR/configs/systemd/passwordless-keyring-activation.service"
   local unlock_dropin="$SCRIPT_DIR/configs/systemd/gnome-keyring-daemon.service.d/passwordless-login-unlock.conf"
   local libexec_dir="$TARGET_HOME/.local/libexec/linux-configuration-setup"
   local unit_dir="$TARGET_HOME/.config/systemd/user"
   local keyring_dropin_dir="$unit_dir/gnome-keyring-daemon.service.d"
 
+  activator="$(bash "$SCRIPT_DIR/scripts/build_lcs_tools.sh" --bin activate-passwordless-keyring --print)" || return
   run_as_target install -d -m 0700 "$libexec_dir" || return
   run_as_target install -d -m 0755 "$unit_dir" || return
   run_as_target install -d -m 0755 "$keyring_dropin_dir" || return
   run_as_target install -m 0700 "$activator" \
     "$libexec_dir/activate-passwordless-keyring" || return
-  run_as_target install -m 0644 "$logging_lib" \
-    "$libexec_dir/logging.sh" || return
   run_as_target install -m 0644 "$unit" \
     "$unit_dir/passwordless-keyring-activation.service" || return
   run_as_target install -m 0644 "$unlock_dropin" \

@@ -30,6 +30,10 @@ path = "src/bin/desktop-stall-capture.rs"
 name = "desktop-restart-record"
 path = "src/bin/desktop-restart-record.rs"
 
+[[bin]]
+name = "activate-passwordless-keyring"
+path = "src/bin/activate-passwordless-keyring.rs"
+
 [dependencies]
 crc32fast = "1.5"
 libc = "0.2"
