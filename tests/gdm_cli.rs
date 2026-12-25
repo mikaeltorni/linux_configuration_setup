@@ -114,3 +114,30 @@ fn rejects_missing_session_malformed_text_and_bad_arguments() {
     assert_eq!(before.status.code(), Some(1), "{:?}", before);
     let _ = fs::remove_dir_all(dir);
 }
+
+/// Reject missing, extra and unknown operands before the configuration is read.
+/// Parameters: none. Returns: none.
+#[test]
+fn malformed_shapes_are_usage_errors() {
+    println!("parameters=none");
+    let dir = root("shapes");
+    let conf = dir.join("custom.conf");
+    fs::write(&conf, OBSERVED).unwrap();
+    let path = conf.to_str().unwrap();
+    let sessions = dir.to_str().unwrap();
+    let shapes: [&[&str]; 6] = [
+        &["apply"],
+        &["apply", path],
+        &["apply", path, sessions, "extra"],
+        &["check"],
+        &["check", path, "extra"],
+        &["unknown", path],
+    ];
+    for shape in shapes {
+        let result = run(shape);
+        assert_eq!(result.status.code(), Some(2), "{shape:?} {result:?}");
+        assert_eq!(fs::read_to_string(&conf).unwrap(), OBSERVED);
+    }
+    let _ = fs::remove_dir_all(dir);
+    println!("()");
+}

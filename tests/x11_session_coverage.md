@@ -19,7 +19,7 @@ satisfies the installer preflight. Desktop commands and sudo fail if invoked. sy
 | `--list-components` | `test_listing`: default-on component present, no configuration/backup/receipt writes |
 | Default install selection | `test_default_selection`: framework's default-id output and saved default.json enable x11_session |
 | Shared command validation | `test_invalid_selection`: unknown option and missing --select value rejected before mutation; public --detect still absent |
-| Config helper operand parsing | `test_helper_arguments`: missing config/operand, extra operand and unknown operation rejected without changing populated config |
+| Config helper operand parsing | `gdm_cli.rs` `malformed_shapes_are_usage_errors`: missing config/operand, extra operand and unknown operation rejected without changing populated config |
 
 AccountsService calls are mocked and captured; no account service writes reach the machine from tests.
 

@@ -49,7 +49,6 @@ variables (`PATH`, `HOME`, `XDG_*`, …).
 | `CFG_SESSION_RESTART_DROPIN_DEST` | Destination of the logind session-restart drop-in (tests) | `/etc/systemd/logind.conf.d/50-immediate-session-restart.conf` | `lib/system_config.sh` |
 | `CFG_BIN` | Prebuilt `lcs-tools` helper binary (located or built, then exported) | `dist/lcs-tools` | `lib/lcs_bin.sh` |
 | `CFG_RUST_IMAGE` | Container image used to build `lcs-tools` | `rust:1.99.1-bookworm` | `scripts/build_lcs_tools.sh` |
-| `CFG_PYTHON_CANDIDATES` | Candidate list override for Python discovery | `python3 /usr/bin/python3` | `lib/helpers.sh` |
 | `CFG_CURRENT` | Internal IPC: current gsettings string-array value passed to `lcs-tools` | _(unset)_ | `lib/gsettings_helpers.sh`, `src/gsettings_strv.rs` |
 | `INSTALLER_NO_REBOOT` | Set to `1` to skip reboot message (shared framework var, not renamed) | `0` | `install.sh` |
 | `TARGET_HOME_OVERRIDE` | Override the target home for isolated installer tests/automation (shared with `linux_active_monitor_placement`) | Target user's passwd home | `install.sh`, `lib/active_monitor.sh` |

@@ -351,23 +351,6 @@ class X11SessionTests(unittest.TestCase):
             self.assert_absent()
         print(None)
 
-    def test_helper_arguments(self):
-        """Reject malformed helper arguments through its saved public CLI.
-
-        Parameters: self - the test instance.
-        Returns: None.
-        """
-        print(f'self={object.__repr__(self)}')
-        for arguments in ([], ['apply'], ['apply', str(self.conf)], ['check'],
-                          ['apply', str(self.conf), str(self.sessions), 'extra'],
-                          ['check', str(self.conf), 'extra'], ['unknown', str(self.conf)]):
-            result = subprocess.run(['python3', str(ROOT / 'scripts/gdm_x11.py'), *arguments],
-                                    text=True, capture_output=True, timeout=10)
-            self.assertEqual(result.returncode, 2, result.stderr)
-            self.assertEqual(self.conf.read_text(), OBSERVED)
-            self.assert_absent()
-        print(None)
-
 
 if __name__ == '__main__':
     unittest.main()

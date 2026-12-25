@@ -42,7 +42,7 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 linux_configuration_setup/
 ├── install.sh              # Configuration entry point
 ├── lib/
-│   ├── helpers.sh          # Repository-specific helpers and Python selection
+│   ├── helpers.sh          # Repository-specific helpers
 │   ├── logging.sh          # Centralized logging with levels
 │   ├── gsettings_helpers.sh  # GSettings/dconf helper functions
 │   ├── user_extensions.sh    # Shared disable-user-extensions policy
@@ -55,8 +55,6 @@ linux_configuration_setup/
 │   ├── desktop_stall.sh      # Rare NVIDIA/input stall episode capture
 │   └── gnome_desktop.sh      # GNOME desktop config (favorites, terminal themes, display, extensions)
 ├── scripts/
-│   ├── logging_utils.py      # Centralized Python logging and call tracing
-│   ├── keyring_snapshot.py   # Secret Service export/import helper
 │   ├── pin-window-to-active-monitor.sh  # Move a window to the pointer's monitor
 │   ├── activate_passwordless_keyring.sh  # Next-boot keyring activator
 │   ├── reapply_dash_to_panel.sh  # Graphical-login Dash-to-Panel enablement

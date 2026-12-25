@@ -47,11 +47,9 @@ rg -q 'chmod 0700 "\$migration_dir"' "$ROOT_DIR/lib/keyring.sh"
 rg -q 'chmod 0600 "\$snapshot"' "$ROOT_DIR/lib/keyring.sh" "$ROOT_DIR/lib/keyring_helpers.sh"
 rg -q 'shred -u' "$ROOT_DIR/lib/keyring.sh"
 rg -q '_keyring_destroy_snapshot' "$ROOT_DIR/lib/keyring.sh"
-rg -q 'shred' "$ROOT_DIR/scripts/keyring_snapshot.py"
-rg -q 'destroy_snapshot' "$ROOT_DIR/scripts/keyring_snapshot.py"
 rg -q 'shred' "$ROOT_DIR/src/keyring.rs"
 rg -q 'destroy_snapshot' "$ROOT_DIR/src/keyring.rs"
-rg -q '0o600' "$ROOT_DIR/scripts/keyring_snapshot.py" "$ROOT_DIR/src/keyring.rs"
+rg -q '0o600' "$ROOT_DIR/src/keyring.rs"
 if rg -q 'call\("Unlock"|call\("Prompt"' "$ROOT_DIR/src/keyring.rs"; then
   echo "keyring helper must not open an interactive unlock prompt" >&2
   exit 1
