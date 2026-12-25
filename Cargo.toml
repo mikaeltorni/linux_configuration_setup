@@ -34,6 +34,10 @@ path = "src/bin/desktop-restart-record.rs"
 name = "activate-passwordless-keyring"
 path = "src/bin/activate-passwordless-keyring.rs"
 
+[[bin]]
+name = "idle-timeout"
+path = "src/bin/idle-timeout.rs"
+
 [dependencies]
 crc32fast = "1.5"
 libc = "0.2"

@@ -58,8 +58,8 @@ linux_configuration_setup/
 │   ├── pin-window-to-active-monitor.sh  # Move a window to the pointer's monitor
 │   └── reapply_dash_to_panel.sh  # Graphical-login Dash-to-Panel enablement
 ├── src/                    # Rust programs: lcs-tools, gdm-x11, keyring-snapshot, desktop-config,
-│                           # desktop-stall-capture, desktop-restart-record
-│                           # and activate-passwordless-keyring
+│                           # desktop-stall-capture, desktop-restart-record,
+│                           # activate-passwordless-keyring and idle-timeout
 ├── configs/
 │   ├── tmux/.tmux.conf            # tmux user defaults
 │   ├── uv/uv.toml                 # global rolling publication cutoff
