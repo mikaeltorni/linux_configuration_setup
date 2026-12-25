@@ -231,10 +231,6 @@ uninstall_selected_app_autostart() {
   run_as_target rm -f "$state_file" "$state_file.pending"
   log "info" "Removed tracked selected application startup entries"
 }
-# Compatibility no-op: old receipts must never remove another owner's files.
-uninstall_app_rules() {
-  msg "App rules are owned by linux_workspaces_setup; keeping installed files unchanged."
-}
 # Remove active-monitor placement through the owner when its checkout is available.
 # Parameters: none. Returns: the invoked removal operation's status.
 uninstall_active_monitor_placement() {

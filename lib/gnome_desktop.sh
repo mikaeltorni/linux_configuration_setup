@@ -8,7 +8,6 @@
 #   - configure_terminal_dark_theme(): Set terminal to dark background with light text.
 #   - configure_display_refresh(): Configure display refresh rate settings.
 #   - configure_uv_autostart(): Install the pinned, sha256-verified UV release (no GUI autostart).
-#   - configure_app_rules_extension(): Retired compatibility entrypoint; owner is linux_workspaces_setup.
 #
 # The oversized configure_favorites steps live in the focused sibling module
 # gnome_desktop_helpers.sh, sourced here via this file's own directory.
@@ -292,8 +291,3 @@ configure_uv_autostart() {
 
 # ── GNOME Shell extensions ───────────────────────────────────────────────────
 
-# Compatibility entrypoint for old callers. linux_workspaces_setup exclusively
-# deploys app-rules; never overwrite its numbering and lifecycle implementation.
-configure_app_rules_extension() {
-  msg "App rules are owned by linux_workspaces_setup; keeping installed files unchanged."
-}
