@@ -248,4 +248,23 @@ test -e "$libexec/logging.sh"
 test "$(cat "$INSTALL_LOG")" = "systemctl --user daemon-reload
 systemctl --user enable passwordless-keyring-activation.service"
 
+# The real run_as_target executes programs through env, so a shell builtin
+# such as "command" is not found there. shred must still be selected.
+(
+  SHRED_DIR="$SANDBOX/shred-check"
+  mkdir -p "$SHRED_DIR/bin"
+  printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"%s/calls"\n' "$SHRED_DIR" >"$SHRED_DIR/bin/shred"
+  chmod 0755 "$SHRED_DIR/bin/shred"
+  printf 'secret' >"$SHRED_DIR/snapshot"
+  # run_as_target - Run a program through env, as the shared framework does.
+  # Parameters: $@ - program and arguments.
+  # Returns: the program's exit status.
+  run_as_target() { printf 'argc=%s\n' "$#" >&2; env PATH="$SHRED_DIR/bin:$PATH" "$@"; }
+  # shellcheck source=../lib/keyring.sh
+  source "$ROOT_DIR/lib/keyring.sh"
+  _keyring_destroy_snapshot "$SHRED_DIR/snapshot"
+  test ! -e "$SHRED_DIR/snapshot"
+  grep -qF -- "-u -- $SHRED_DIR/snapshot" "$SHRED_DIR/calls"
+) || { echo "FAIL: snapshot was not shredded" >&2; exit 1; }
+
 echo "passwordless keyring tests passed"

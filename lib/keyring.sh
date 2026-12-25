@@ -17,7 +17,7 @@ _keyring_destroy_snapshot() {
   printf 'snapshot=%s\n' "${snapshot:-<none>}" >&2
   [ -n "$snapshot" ] || return 0
   if run_as_target test -e "$snapshot"; then
-    if run_as_target command -v shred >/dev/null 2>&1; then
+    if run_as_target sh -c 'command -v shred' >/dev/null 2>&1; then
       run_as_target shred -u -- "$snapshot" || run_as_target rm -f -- "$snapshot" || true
     else
       run_as_target rm -f -- "$snapshot" || true
