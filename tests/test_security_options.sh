@@ -139,15 +139,15 @@ echo "--- audit: security-reducing gsettings writes live in component-owned code
 
 # Every lock/idle-weakening write must sit in configure_disable_auto_lock
 # (disable_auto_lock component) or in the idle_timeout component's deployed
-# idl/idlm helpers (scripts/idl-common.sh, user-invoked at runtime).
+# idl/idlm helpers (src/idle_timeout.rs, user-invoked at runtime).
 audit_hits="$(grep -rnE 'idle-delay 0|lock-enabled false|idle-activation-enabled false' \
-  "$SCRIPT_DIR/lib" "$SCRIPT_DIR/scripts" "$SCRIPT_DIR/configs" 2>/dev/null || true)"
+  "$SCRIPT_DIR/lib" "$SCRIPT_DIR/scripts" "$SCRIPT_DIR/src" "$SCRIPT_DIR/configs" 2>/dev/null || true)"
 echo "$audit_hits" | sed 's/^/    /'
-bad_hits="$(printf '%s\n' "$audit_hits" | grep -vE "$SCRIPT_DIR/lib/system_config.sh|$SCRIPT_DIR/scripts/idl-common.sh" || true)"
+bad_hits="$(printf '%s\n' "$audit_hits" | grep -vE "$SCRIPT_DIR/lib/system_config.sh|$SCRIPT_DIR/src/idle_timeout.rs" || true)"
 if [ -n "$bad_hits" ]; then
   fail "security-weakening writes found outside component-owned code: $bad_hits"
 else
-  pass "all lock/idle-weakening writes are in system_config.sh (disable_auto_lock) or idl-common.sh (idle_timeout)"
+  pass "all lock/idle-weakening writes are in system_config.sh (disable_auto_lock) or idle_timeout.rs (idle_timeout)"
 fi
 # Both owning files belong to manifest components.
 printf '%s\n' "${ISC_COMPONENTS[@]}" | grep -q '^disable_auto_lock|.*|configure_disable_auto_lock|' \
@@ -159,7 +159,7 @@ printf '%s\n' "${ISC_COMPONENTS[@]}" | grep -q '^idle_timeout|.*|configure_idle_
 
 # No privacy/location/reporting/remote-desktop/firewall/automount/camera/
 # microphone weakening writes exist anywhere in the installer code.
-other_hits="$(grep -rniE 'gsettings set|dconf write' "$SCRIPT_DIR/lib" "$SCRIPT_DIR/scripts" "$SCRIPT_DIR/configs" 2>/dev/null \
+other_hits="$(grep -rniE 'gsettings set|dconf write' "$SCRIPT_DIR/lib" "$SCRIPT_DIR/scripts" "$SCRIPT_DIR/src" "$SCRIPT_DIR/configs" 2>/dev/null \
   | grep -iE 'privacy|location|reporting|remote-desktop|firewall|automount|camera|microphone|usbguard|disable-user-extensions' || true)"
 d2p_hits="$(printf '%s\n' "$other_hits" | grep -v 'disable-user-extensions' || true)"
 if [ -n "$d2p_hits" ]; then

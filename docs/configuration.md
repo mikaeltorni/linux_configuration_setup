@@ -31,14 +31,13 @@ variables (`PATH`, `HOME`, `XDG_*`, …).
 | `CFG_DASH_TO_PANEL_EXTENSION_URL` | Download URL for the extension zip (must pair with a matching SHA-256 override) | pinned home-sweet-gnome release | `lib/dash_to_panel.sh` |
 | `CFG_DASH_TO_PANEL_EXTENSION_SHA256` | Expected SHA-256 of the extension zip (fail closed on mismatch) | pinned release hash | `lib/dash_to_panel.sh` |
 | `CFG_ACTIVE_MONITOR_PLACEMENT_DIR` | Sibling checkout used for the owner-routed active-monitor installer | `../linux_active_monitor_placement` | `lib/active_monitor.sh` |
-| `CFG_STALL_STATE_DIR` | Desktop-stall capture state directory | `$XDG_STATE_HOME/desktop-stall` | `scripts/desktop_stall_capture.sh` |
-| `CFG_STALL_COOLDOWN_SEC` | Minimum seconds between stall dumps | `60` | `scripts/desktop_stall_capture.sh` |
-| `CFG_STALL_DFP_THRESHOLD` | DFP probe-loop events within the window that trigger a dump | `5` | `scripts/desktop_stall_capture.sh` |
-| `CFG_STALL_RECORD_CMD` | Recorder started after a GNOME Shell restart | `~/.local/libexec/linux-configuration-setup/desktop-restart-record` | `scripts/desktop_stall_capture.sh` |
-| `CFG_STALL_JOURNAL_CMD` | Journal follow command used during a stall episode | `journalctl -f -n 0 --no-pager -o short-iso` | `scripts/desktop_stall_capture.sh` |
-| `CFG_SCRIPT_DIR` | Checkout path injected as `Environment=` into the installed user systemd units (`dash-to-panel-reapply.service`, `desktop-stall-capture.service`) | installer checkout | written by `lib/dash_to_panel.sh`, `lib/desktop_stall.sh`; read by `scripts/reapply_dash_to_panel.sh`, `scripts/desktop_stall_capture.sh` |
-| `CFG_IDL_CONFIG_FILE` | Idle-timeout state file (`IDL_MINUTES`/`IDLM_MINUTES`) | `~/.config/linux-configuration-setup/idle-timeout.env` | `scripts/idl-common.sh` |
-| `CFG_IDL_COMMON` | Path of `idl-common.sh` sourced by the installed `idl`/`idlm` helpers | `~/.local/libexec/linux-configuration-setup/idl-common.sh` | `scripts/idl`, `scripts/idlm-watcher.sh` |
+| `CFG_STALL_STATE_DIR` | Desktop-stall capture state directory | `$XDG_STATE_HOME/desktop-stall` | `src/desktop_stall.rs` |
+| `CFG_STALL_COOLDOWN_SEC` | Minimum seconds between stall dumps | `60` | `src/desktop_stall.rs` |
+| `CFG_STALL_DFP_THRESHOLD` | DFP probe-loop events within the window that trigger a dump | `5` | `src/desktop_stall.rs` |
+| `CFG_STALL_RECORD_CMD` | Recorder started after a GNOME Shell restart | `~/.local/libexec/linux-configuration-setup/desktop-restart-record` | `src/desktop_stall.rs` |
+| `CFG_STALL_JOURNAL_CMD` | Journal follow command used during a stall episode | `journalctl -f -n 0 --no-pager -o short-iso` | `src/desktop_stall.rs` |
+| `CFG_SCRIPT_DIR` | Checkout path injected as `Environment=` into the installed user systemd units (`dash-to-panel-reapply.service`, `desktop-stall-capture.service`) | installer checkout | written by `lib/dash_to_panel.sh`, `lib/desktop_stall.sh`; read by `scripts/reapply_dash_to_panel.sh`, `src/desktop_stall.rs` |
+| `CFG_IDL_CONFIG_FILE` | Idle-timeout state file (`IDL_MINUTES`/`IDLM_MINUTES`) | `~/.config/linux-configuration-setup/idle-timeout.env` | `src/idle_timeout.rs` |
 | `CFG_LOG_RETENTION_ROOT` | Filesystem root override for the log-retention regression | _(real `/`)_ | `lib/log_retention.sh`, `tests/test_log_retention.sh` |
 | `CFG_LOG_LEVEL` | Minimum log level (`verbose`/`debug`/`info`/`warn`/`error`) | `info` | `lib/logging.sh` |
 | `CFG_LOG_DIR` | Log directory override for the Rust `lcs-tools` helpers | repo default | `src/logging.rs` |
@@ -49,7 +48,6 @@ variables (`PATH`, `HOME`, `XDG_*`, …).
 | `CFG_SESSION_RESTART_DROPIN_DEST` | Destination of the logind session-restart drop-in (tests) | `/etc/systemd/logind.conf.d/50-immediate-session-restart.conf` | `lib/system_config.sh` |
 | `CFG_BIN` | Prebuilt `lcs-tools` helper binary (located or built, then exported) | `dist/lcs-tools` | `lib/lcs_bin.sh` |
 | `CFG_RUST_IMAGE` | Container image used to build `lcs-tools` | `rust:1.99.1-bookworm` | `scripts/build_lcs_tools.sh` |
-| `CFG_PYTHON_CANDIDATES` | Candidate list override for Python discovery | `python3 /usr/bin/python3` | `lib/helpers.sh` |
 | `CFG_CURRENT` | Internal IPC: current gsettings string-array value passed to `lcs-tools` | _(unset)_ | `lib/gsettings_helpers.sh`, `src/gsettings_strv.rs` |
 | `INSTALLER_NO_REBOOT` | Set to `1` to skip reboot message (shared framework var, not renamed) | `0` | `install.sh` |
 | `TARGET_HOME_OVERRIDE` | Override the target home for isolated installer tests/automation (shared with `linux_active_monitor_placement`) | Target user's passwd home | `install.sh`, `lib/active_monitor.sh` |
@@ -114,7 +112,7 @@ User units under `~/.config/systemd/user/`: `dash-to-panel-reapply.service`,
 `desktop-stall-capture.service`, `idlm-watcher.service`,
 `passwordless-keyring-activation.service`, `seagate-volumes-mount.service`
 (label prefix via `CFG_SEAGATE_LABEL_DIR`); helpers in
-`~/.local/libexec/linux-configuration-setup/` (`idl`, `idlm`, `idl-common.sh`,
+`~/.local/libexec/linux-configuration-setup/` (`idlm-watcher` and login helpers),
 state `~/.config/linux-configuration-setup/idle-timeout.env` with
 `IDL_MINUTES`/`IDLM_MINUTES`, the latter defaulting to 1). Installed commands:
 `~/.local/bin/gnome-shell-reload`, `~/.local/bin/pin-window-to-active-monitor.sh`,

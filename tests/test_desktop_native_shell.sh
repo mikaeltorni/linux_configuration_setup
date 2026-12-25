@@ -32,7 +32,11 @@ for round in 1 2; do
   configure_desktop_stall_capture
   d2p_install_login_reapply
 done
+detect_desktop_stall_capture
 grep -Fq "$SCRIPT_DIR" "$(dsc_unit_path)"
+CFG_STALL_STATE_DIR="$fixture/stall" CFG_STALL_JOURNAL_CMD=true "$(dsc_helper_path)"
+grep -q 'watching journal' "$fixture/stall/stall.log"
+"$(dsc_recorder_path)" --help | grep -q '^usage: desktop-restart-record'
 grep -Fq "$SCRIPT_DIR" "$(d2p_reapply_unit_path)"
 if rg -q '@CFG_SCRIPT_DIR@' "$(dsc_unit_path)" "$(d2p_reapply_unit_path)"; then exit 1; fi
 printf '# personal\nfont_size 13\n# managed\nconfirm_os_window_close 0\n' > "$TARGET_HOME/.config/kitty/kitty.conf"

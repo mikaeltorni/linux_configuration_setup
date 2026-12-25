@@ -22,7 +22,26 @@ path = "src/bin/keyring-snapshot.rs"
 name = "desktop-config"
 path = "src/bin/desktop-config.rs"
 
+[[bin]]
+name = "desktop-stall-capture"
+path = "src/bin/desktop-stall-capture.rs"
+
+[[bin]]
+name = "desktop-restart-record"
+path = "src/bin/desktop-restart-record.rs"
+
+[[bin]]
+name = "activate-passwordless-keyring"
+path = "src/bin/activate-passwordless-keyring.rs"
+
+[[bin]]
+name = "idle-timeout"
+path = "src/bin/idle-timeout.rs"
+
 [dependencies]
+crc32fast = "1.5"
+libc = "0.2"
+x11rb = { version = "0.13", features = ["screensaver"] }
 image = { version = "0.25", default-features = false, features = ["ico", "png"] }
 serde_json = "1"
 serde = { version = "1", features = ["derive"] }

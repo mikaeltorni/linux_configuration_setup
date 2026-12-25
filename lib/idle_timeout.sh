@@ -8,46 +8,28 @@
 # component.
 #
 # Artifacts deployed for the target user (all sudo-free at runtime):
-#   scripts/idl               → ~/.local/bin/idl      (normal idle minutes)
-#   scripts/idlm              → ~/.local/bin/idlm     (muted idle minutes)
-#   scripts/idl-common.sh     → ~/.local/libexec/linux-configuration-setup/
-#   scripts/idlm-watcher.sh   → ~/.local/libexec/linux-configuration-setup/idlm-watcher
+#   idle-timeout (src/bin/idle-timeout.rs), which acts on its file name:
+#     ~/.local/bin/idl      (normal idle minutes)
+#     ~/.local/bin/idlm     (muted idle minutes)
+#     ~/.local/libexec/linux-configuration-setup/idlm-watcher
 #   configs/systemd/idlm-watcher.service → ~/.config/systemd/user/
 #   state file ~/.config/linux-configuration-setup/idle-timeout.env
 #     (created on first install: IDL_MINUTES from the live idle-delay,
 #      IDLM_MINUTES=1)
 # The watcher unit is enabled and started with `systemctl --user`.
 
+source "$(dirname "${BASH_SOURCE[0]}")/desktop_tools.sh"
+
 IDL_HELPER_NAME="idl"
 IDLM_HELPER_NAME="idlm"
 IDL_COMMON_NAME="idl-common.sh"
 IDL_WATCHER_NAME="idlm-watcher"
 IDL_UNIT_NAME="idlm-watcher.service"
-IDL_HELPER_SRC="$SCRIPT_DIR/scripts/$IDL_HELPER_NAME"
-IDLM_HELPER_SRC="$SCRIPT_DIR/scripts/$IDLM_HELPER_NAME"
-IDL_COMMON_SRC="$SCRIPT_DIR/scripts/$IDL_COMMON_NAME"
-IDL_WATCHER_SRC="$SCRIPT_DIR/scripts/idlm-watcher.sh"
 IDL_UNIT_SRC="${CONFIG_DIR:-$SCRIPT_DIR/configs}/systemd/$IDL_UNIT_NAME"
 IDL_LIBEXEC_REL=".local/libexec/linux-configuration-setup"
 IDL_UNIT_DIR_REL=".config/systemd/user"
 IDL_CONFIG_REL=".config/linux-configuration-setup/idle-timeout.env"
 IDL_DEFAULT_IDLM_MINUTES=1
-
-# _idle_timeout_sources_present — verify every shipped source file exists.
-#   Parameters: none. Returns: 0 when all sources are present; 1 otherwise.
-_idle_timeout_sources_present() {
-  local f
-  for f in "$IDL_HELPER_SRC" "$IDLM_HELPER_SRC" "$IDL_COMMON_SRC" "$IDL_WATCHER_SRC" "$IDL_UNIT_SRC"; do
-    if [ ! -f "$f" ]; then
-      log "error" "idle_timeout source missing at $f"
-      msg "idle_timeout source missing: $f; skipping."
-      printf '1\n' >&2
-      return 1
-    fi
-  done
-  printf '0\n' >&2
-  return 0
-}
 
 # _idle_timeout_init_config — create the state file on first install with
 # IDL_MINUTES taken from the live idle-delay and IDLM_MINUTES at its default.
@@ -76,23 +58,33 @@ _idle_timeout_init_config() {
   run_as_target test -f "$cfg"
 }
 
-# configure_idle_timeout — install the idl/idlm commands, shared lib, watcher
-# script and user unit, initialize the state file, and start the watcher.
-# Parameters: none. Returns: 0 on success; 1 when a source file is missing or
+# configure_idle_timeout — install the idl/idlm commands, watcher
+# and user unit, initialize the state file, and start the watcher.
+# Parameters: none. Returns: 0 on success; 1 when the unit is missing, the build fails or
 # the service cannot be activated.
 configure_idle_timeout() {
   printf 'parameters=none\n' >&2
-  _idle_timeout_sources_present || return 1
+  local program
+  if [ ! -f "$IDL_UNIT_SRC" ]; then
+    log "error" "idle_timeout source missing at $IDL_UNIT_SRC"
+    msg "idle_timeout source missing: $IDL_UNIT_SRC; skipping."
+    printf '1\n' >&2
+    return 1
+  fi
+  program="$(lcs_build_program idle-timeout)" || return 1
   msg "Installing idl/idlm idle display-off helpers"
   run_as_target install -d -m 0755 "$TARGET_HOME/.local/bin" "$TARGET_HOME/$IDL_LIBEXEC_REL" "$TARGET_HOME/$IDL_UNIT_DIR_REL"
-  run_as_target install -m 0755 "$IDL_HELPER_SRC" "$TARGET_HOME/.local/bin/$IDL_HELPER_NAME" || return 1
-  run_as_target install -m 0755 "$IDLM_HELPER_SRC" "$TARGET_HOME/.local/bin/$IDLM_HELPER_NAME" || return 1
-  run_as_target install -m 0644 "$IDL_COMMON_SRC" "$TARGET_HOME/$IDL_LIBEXEC_REL/$IDL_COMMON_NAME" || return 1
-  run_as_target install -m 0755 "$IDL_WATCHER_SRC" "$TARGET_HOME/$IDL_LIBEXEC_REL/$IDL_WATCHER_NAME" || return 1
+  run_as_target install -m 0755 "$program" "$TARGET_HOME/.local/bin/$IDL_HELPER_NAME" || return 1
+  run_as_target install -m 0755 "$program" "$TARGET_HOME/.local/bin/$IDLM_HELPER_NAME" || return 1
+  # Earlier versions kept shared shell code here.
+  run_as_target rm -f "$TARGET_HOME/$IDL_LIBEXEC_REL/$IDL_COMMON_NAME" || return 1
+  run_as_target install -m 0755 "$program" "$TARGET_HOME/$IDL_LIBEXEC_REL/$IDL_WATCHER_NAME" || return 1
   run_as_target install -m 0644 "$IDL_UNIT_SRC" "$TARGET_HOME/$IDL_UNIT_DIR_REL/$IDL_UNIT_NAME" || return 1
   _idle_timeout_init_config || return 1
   run_as_target systemctl --user daemon-reload || return 1
   run_as_target systemctl --user enable --now "$IDL_UNIT_NAME" || return 1
+  # A watcher that was already running keeps the old program until it restarts.
+  run_as_target systemctl --user restart "$IDL_UNIT_NAME" || return 1
   log "info" "enabled $IDL_UNIT_NAME for the target user"
   msg "Installed idl and idlm to ~/.local/bin/ and started $IDL_UNIT_NAME (default: idlm $IDL_DEFAULT_IDLM_MINUTES minute while muted; no sudo needed)"
   printf '0\n' >&2

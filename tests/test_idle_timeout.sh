@@ -33,6 +33,7 @@ case "${1:-}" in
     printf 'uint32 %s\n' "$(cat "$state")"
     ;;
   set)
+    [ ! -e "$state.reject" ] || exit 1
     num="${4##* }"
     printf '%s\n' "$num" > "$state"
     n="$(cat "$cnt" 2>/dev/null || printf '0')"
@@ -94,15 +95,18 @@ set_count() { cat "$IDL_TEST_SETCOUNT"; }
 set_mute() { printf '%s\n' "$1" > "$IDL_TEST_MUTE"; }
 config_value() { sed -n "s/^$1=//p" "$IDL_CONFIG_FILE_TEST" 2>/dev/null | tail -n1; }
 
-# run_idl CMD ARGS... — run a CLI against the temp HOME with the repo common lib.
+# The native program acts on its file name, so link it under each command name.
+PROGRAM="$(bash "$SCRIPT_DIR/scripts/build_lcs_tools.sh" --bin idle-timeout --print)"
+COMMANDS="$STUB_BIN/commands"
+mkdir -p "$COMMANDS"
+for name in idl idlm idlm-watcher; do ln -s "$PROGRAM" "$COMMANDS/$name"; done
+
+# run_idl CMD ARGS... — run a command against the temp HOME.
+# Parameters: command name and operands. Returns: command status.
 run_idl() {
   local cmd="$1"; shift
-  HOME="$TARGET_HOME" CFG_IDL_COMMON="$SCRIPT_DIR/scripts/idl-common.sh" \
-    "$SCRIPT_DIR/scripts/$cmd" "$@"
+  HOME="$TARGET_HOME" "$COMMANDS/$cmd" "$@"
 }
-
-IDL="$SCRIPT_DIR/scripts/idl"
-IDLM="$SCRIPT_DIR/scripts/idlm"
 
 echo "=========================================="
 echo "  idl / idlm CLI behavior (stub gsettings+pactl)"
@@ -134,8 +138,14 @@ rc=0; run_idl idl 1 2 >/dev/null 2>&1 || rc=$?
 check "idl 1 2 (extra operand) exits 2" 2 "$rc"
 rc=0; run_idl idlm 71582789 >/dev/null 2>&1 || rc=$?
 check "idlm over uint32 range exits 2" 2 "$rc"
+rc=0; run_idl idl 99999999999999999999999 >/dev/null 2>&1 || rc=$?
+check "idl beyond every integer type exits 2" 2 "$rc"
 check "invalid inputs leave live delay unchanged" 1200 "$(state_value)"
 check "invalid inputs leave IDL_MINUTES unchanged" 20 "$(config_value IDL_MINUTES)"
+
+rc=0; run_idl idl 08 >/dev/null 2>&1 || rc=$?
+check "idl 08 is decimal and exits 0" 0 "$rc"
+check "idl 08 applies 480 s" 480 "$(state_value)"
 
 set_mute yes
 out="$(run_idl idlm 1 2>/dev/null)"; rc=$?
@@ -153,46 +163,47 @@ check "idlm 0 applies 0 s (sleep disabled while muted)" 0 "$(state_value)"
 
 echo ""
 echo "=========================================="
-echo "  watcher tick logic (mute-change apply)"
+echo "  watcher (mute-change apply)"
 echo "=========================================="
 
-# Drive ticks in a helper shell so IDLM_NOW and stub env are consistent.
-tick() {
-  bash -c '
-    set -u
-    export PATH="'"$STUB_BIN"':$PATH"
-    export IDL_TEST_STATE="'"$IDL_TEST_STATE"'" IDL_TEST_SETCOUNT="'"$IDL_TEST_SETCOUNT"'" IDL_TEST_MUTE="'"$IDL_TEST_MUTE"'"
-    export CFG_IDL_CONFIG_FILE="'"$IDL_CONFIG_FILE_TEST"'"
-    source "'"$SCRIPT_DIR"'/scripts/idl-common.sh"
-    idlm_watcher_tick "$1" >/dev/null 2>&1
-    printf "%s\n" "$IDLM_NOW"
-  ' _ "$1"
+# wait_for_state SECONDS — wait up to 8 s for the stub delay, longer than one poll.
+# Parameters: expected delay. Returns: zero and prints the last delay.
+wait_for_state() {
+  local _
+  for _ in {1..80}; do
+    [ "$(state_value)" != "$1" ] || break
+    sleep 0.1
+  done
+  state_value
 }
 
 run_idl idlm 1 >/dev/null 2>&1   # IDLM_MINUTES=1
 run_idl idl 30 >/dev/null 2>&1   # IDL_MINUTES=30 (still muted from above)
 printf '0\n' > "$IDL_TEST_SETCOUNT"
-set_mute yes
-now="$(tick '')"
-check "first tick detects muted" yes "$now"
-check "first tick applies idlm value (60 s)" 60 "$(state_value)"
-check "first tick wrote once" 1 "$(set_count)"
-now="$(tick "$now")"
-check "unchanged mute keeps state" yes "$now"
+printf '77\n' > "$IDL_TEST_STATE"
+HOME="$TARGET_HOME" "$COMMANDS/idlm-watcher" >"$STUB_BIN/watcher.log" 2>&1 &
+watcher=$!
+check "first poll applies idlm value (60 s)" 60 "$(wait_for_state 60)"
+sleep 5.5
 check "unchanged mute does not rewrite" 1 "$(set_count)"
+# The watcher retries a rejected write instead of forgetting the change.
+touch "$IDL_TEST_STATE.reject"
 set_mute no
-now="$(tick "$now")"
-check "unmute detected" no "$now"
-check "unmute applies idl value (1800 s)" 1800 "$(state_value)"
+sleep 5.5
+check "rejected write leaves the delay" 60 "$(state_value)"
+rm "$IDL_TEST_STATE.reject"
+check "unmute applies idl value (1800 s)" 1800 "$(wait_for_state 1800)"
 check "mute change wrote again" 2 "$(set_count)"
+kill "$watcher"; wait "$watcher" 2>/dev/null || true
+check "watcher logs only applied changes" 2 "$(wc -l < "$STUB_BIN/watcher.log")"
 
 # Default idlm=1 when no config file exists at all.
 rm -f "$IDL_CONFIG_FILE_TEST"
 set_mute yes
-printf '0\n' > "$IDL_TEST_SETCOUNT"
-now="$(tick '')"
-check "tick without config defaults to muted" yes "$now"
-check "missing config applies default idlm 1 (60 s)" 60 "$(state_value)"
+HOME="$TARGET_HOME" "$COMMANDS/idlm-watcher" >/dev/null 2>&1 &
+watcher=$!
+check "missing config applies default idlm 1 (60 s)" 60 "$(wait_for_state 60)"
+kill "$watcher"; wait "$watcher" 2>/dev/null || true
 
 echo ""
 echo "=========================================="
@@ -201,13 +212,15 @@ echo "=========================================="
 
 rm -rf "$TARGET_HOME"
 mkdir -p "$TARGET_HOME"
+mkdir -p "$TARGET_HOME/.local/libexec/linux-configuration-setup"
+touch "$TARGET_HOME/.local/libexec/linux-configuration-setup/idl-common.sh"
 printf '900\n' > "$IDL_TEST_STATE"
 
 configure_idle_timeout >/dev/null 2>&1; rc=$?
 check "configure_idle_timeout exits 0" 0 "$rc"
 [ -x "$TARGET_HOME/.local/bin/idl" ] && check "idl deployed executable" ok ok || check "idl deployed executable" ok missing
 [ -x "$TARGET_HOME/.local/bin/idlm" ] && check "idlm deployed executable" ok ok || check "idlm deployed executable" ok missing
-[ -f "$TARGET_HOME/.local/libexec/linux-configuration-setup/idl-common.sh" ] && check "common lib deployed" ok ok || check "common lib deployed" ok missing
+[ ! -e "$TARGET_HOME/.local/libexec/linux-configuration-setup/idl-common.sh" ] && check "old shared shell code removed" ok ok || check "old shared shell code removed" ok "still present"
 [ -x "$TARGET_HOME/.local/libexec/linux-configuration-setup/idlm-watcher" ] && check "watcher deployed executable" ok ok || check "watcher deployed executable" ok missing
 [ -f "$TARGET_HOME/.config/systemd/user/idlm-watcher.service" ] && check "watcher unit deployed" ok ok || check "watcher unit deployed" ok missing
 check "config init IDL_MINUTES from live 900 s" 15 "$(config_value IDL_MINUTES)"
