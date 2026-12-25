@@ -29,24 +29,25 @@ dsc_unit_path() {
 # Parameters: none; installer globals identify source and target.
 # Returns: existing file/service installation status.
 configure_desktop_stall_capture() {
-  local libexec_dir unit_dir helper_src unit_src helper_dest unit_dest tmp_unit
+  local libexec_dir unit_dir helper_src recorder_src unit_src helper_dest unit_dest tmp_unit
   libexec_dir="$TARGET_HOME/.local/libexec/linux-configuration-setup"
   unit_dir="$TARGET_HOME/.config/systemd/user"
-  helper_src="$SCRIPT_DIR/scripts/desktop_stall_capture.sh"
   unit_src="$SCRIPT_DIR/configs/systemd/desktop-stall-capture.service"
   helper_dest="$(dsc_helper_path)"
   unit_dest="$(dsc_unit_path)"
 
   msg "Installing desktop stall capture ($unit_dest)"
   log info "configure_desktop_stall_capture: helper=$helper_dest unit=$unit_dest"
-  if [ ! -f "$helper_src" ] || [ ! -f "$unit_src" ]; then
-    log error "configure_desktop_stall_capture: missing $helper_src or $unit_src"
+  if [ ! -f "$unit_src" ]; then
+    log error "configure_desktop_stall_capture: missing $unit_src"
     return 1
   fi
+  helper_src="$(lcs_build_program desktop-stall-capture)" || return 1
+  recorder_src="$(lcs_build_program desktop-restart-record)" || return 1
   run_as_target install -d -m 0755 "$libexec_dir" || return 1
   run_as_target install -d -m 0755 "$unit_dir" || return 1
   run_as_target install -m 0755 "$helper_src" "$helper_dest" || return 1
-  run_as_target install -m 0755 "$SCRIPT_DIR/scripts/desktop_restart_record.py" "$(dsc_recorder_path)" || return 1
+  run_as_target install -m 0755 "$recorder_src" "$(dsc_recorder_path)" || return 1
   # The unit exports CFG_SCRIPT_DIR into the user's systemd environment; say so
   # when the variable already exists on this system before the unit is written.
   notice_existing_env_var CFG_SCRIPT_DIR "$unit_dest"
@@ -62,7 +63,7 @@ configure_desktop_stall_capture() {
     log error "configure_desktop_stall_capture: enable --now failed"
     return 1
   fi
-  # A watcher that was already running keeps the old script until it restarts.
+  # A watcher that was already running keeps the old program until it restarts.
   run_as_target systemctl --user restart desktop-stall-capture.service || return 1
   log info "configure_desktop_stall_capture: enabled desktop-stall-capture.service"
 }

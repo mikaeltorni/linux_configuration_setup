@@ -31,12 +31,12 @@ variables (`PATH`, `HOME`, `XDG_*`, …).
 | `CFG_DASH_TO_PANEL_EXTENSION_URL` | Download URL for the extension zip (must pair with a matching SHA-256 override) | pinned home-sweet-gnome release | `lib/dash_to_panel.sh` |
 | `CFG_DASH_TO_PANEL_EXTENSION_SHA256` | Expected SHA-256 of the extension zip (fail closed on mismatch) | pinned release hash | `lib/dash_to_panel.sh` |
 | `CFG_ACTIVE_MONITOR_PLACEMENT_DIR` | Sibling checkout used for the owner-routed active-monitor installer | `../linux_active_monitor_placement` | `lib/active_monitor.sh` |
-| `CFG_STALL_STATE_DIR` | Desktop-stall capture state directory | `$XDG_STATE_HOME/desktop-stall` | `scripts/desktop_stall_capture.sh` |
-| `CFG_STALL_COOLDOWN_SEC` | Minimum seconds between stall dumps | `60` | `scripts/desktop_stall_capture.sh` |
-| `CFG_STALL_DFP_THRESHOLD` | DFP probe-loop events within the window that trigger a dump | `5` | `scripts/desktop_stall_capture.sh` |
-| `CFG_STALL_RECORD_CMD` | Recorder started after a GNOME Shell restart | `~/.local/libexec/linux-configuration-setup/desktop-restart-record` | `scripts/desktop_stall_capture.sh` |
-| `CFG_STALL_JOURNAL_CMD` | Journal follow command used during a stall episode | `journalctl -f -n 0 --no-pager -o short-iso` | `scripts/desktop_stall_capture.sh` |
-| `CFG_SCRIPT_DIR` | Checkout path injected as `Environment=` into the installed user systemd units (`dash-to-panel-reapply.service`, `desktop-stall-capture.service`) | installer checkout | written by `lib/dash_to_panel.sh`, `lib/desktop_stall.sh`; read by `scripts/reapply_dash_to_panel.sh`, `scripts/desktop_stall_capture.sh` |
+| `CFG_STALL_STATE_DIR` | Desktop-stall capture state directory | `$XDG_STATE_HOME/desktop-stall` | `src/desktop_stall.rs` |
+| `CFG_STALL_COOLDOWN_SEC` | Minimum seconds between stall dumps | `60` | `src/desktop_stall.rs` |
+| `CFG_STALL_DFP_THRESHOLD` | DFP probe-loop events within the window that trigger a dump | `5` | `src/desktop_stall.rs` |
+| `CFG_STALL_RECORD_CMD` | Recorder started after a GNOME Shell restart | `~/.local/libexec/linux-configuration-setup/desktop-restart-record` | `src/desktop_stall.rs` |
+| `CFG_STALL_JOURNAL_CMD` | Journal follow command used during a stall episode | `journalctl -f -n 0 --no-pager -o short-iso` | `src/desktop_stall.rs` |
+| `CFG_SCRIPT_DIR` | Checkout path injected as `Environment=` into the installed user systemd units (`dash-to-panel-reapply.service`, `desktop-stall-capture.service`) | installer checkout | written by `lib/dash_to_panel.sh`, `lib/desktop_stall.sh`; read by `scripts/reapply_dash_to_panel.sh`, `src/desktop_stall.rs` |
 | `CFG_IDL_CONFIG_FILE` | Idle-timeout state file (`IDL_MINUTES`/`IDLM_MINUTES`) | `~/.config/linux-configuration-setup/idle-timeout.env` | `scripts/idl-common.sh` |
 | `CFG_IDL_COMMON` | Path of `idl-common.sh` sourced by the installed `idl`/`idlm` helpers | `~/.local/libexec/linux-configuration-setup/idl-common.sh` | `scripts/idl`, `scripts/idlm-watcher.sh` |
 | `CFG_LOG_RETENTION_ROOT` | Filesystem root override for the log-retention regression | _(real `/`)_ | `lib/log_retention.sh`, `tests/test_log_retention.sh` |
