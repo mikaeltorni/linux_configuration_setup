@@ -35,7 +35,8 @@ done
 install -d -m 0700 "$keyring_dir" "$backup_dir"
 log "debug" "Backing up existing keyrings to $backup_dir"
 shopt -s nullglob
-current=("$keyring_dir"/*.keyring "$keyring_dir"/default)
+current=("$keyring_dir"/*.keyring)
+[[ ! -e "$keyring_dir/default" ]] || current+=("$keyring_dir/default")
 staged=("$pending_dir"/*.keyring "$pending_dir"/default)
 ((${#staged[@]} > 0))
 

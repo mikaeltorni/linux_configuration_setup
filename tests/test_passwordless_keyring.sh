@@ -208,4 +208,18 @@ test "$backup_hashes" = "$original_hashes"
 run_keyring_session "$ACTIVE_HOME" "" \
   "'$HELPER' check; '$HELPER' verify-test-item account demo 'test-secret'"
 
+# A home without a default keyring file must still activate: the old login
+# keyring is backed up and the staged one takes its place.
+NO_DEFAULT_HOME="$SANDBOX/no-default"
+no_default_pending="$NO_DEFAULT_HOME/.local/state/linux-configuration-setup/passwordless-keyring-pending"
+mkdir -p "$NO_DEFAULT_HOME/.local/share/keyrings" "$no_default_pending"
+printf 'old' >"$NO_DEFAULT_HOME/.local/share/keyrings/login.keyring"
+printf 'new' >"$no_default_pending/login.keyring"
+printf 'login' >"$no_default_pending/default"
+touch "$no_default_pending/ready"
+HOME="$NO_DEFAULT_HOME" XDG_STATE_HOME="$NO_DEFAULT_HOME/.local/state" "$ACTIVATOR"
+test "$(cat "$NO_DEFAULT_HOME/.local/share/keyrings/login.keyring")" = new
+test "$(cat "$NO_DEFAULT_HOME/.local/share/keyrings/default")" = login
+test "$(cat "$NO_DEFAULT_HOME"/.local/state/linux-configuration-setup/keyring-backups/*/login.keyring)" = old
+
 echo "passwordless keyring tests passed"
