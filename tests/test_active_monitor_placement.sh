@@ -105,7 +105,7 @@ if [ -f "$EXT_DIR/extension.js" ]; then
     pass "applyPlacement does not re-resolve active monitor live"
   fi
   if grep -qF 'const BUILTIN_FIXED_MONITOR_APP_IDS' "$EXT_DIR/extension.js" && \
-     grep -qF "'smartgit.desktop'" "$EXT_DIR/extension.js" && \
+     [ "$(sed -n "/^const BUILTIN_FIXED_MONITOR_APP_IDS =/,/^]);/p" "$EXT_DIR/extension.js" | grep -c "\.desktop")" -eq 4 ] && \
      grep -qF "'gitkraken.desktop'" "$EXT_DIR/extension.js" && \
      grep -qF "'gitkraken_gitkraken.desktop'" "$EXT_DIR/extension.js" && \
      grep -qF "'monkeytype.desktop'" "$EXT_DIR/extension.js" && \

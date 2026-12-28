@@ -53,7 +53,6 @@ const RECHECK_DELAYS_MS = [150, 400, 900, 1600];
 // Built-in app-rules monitor pins must be excluded from pointer-following
 // placement even when the dynamic user-rules file has no monitor entry.
 const BUILTIN_FIXED_MONITOR_APP_IDS = new Set([
-  'smartgit.desktop',
   'gitkraken.desktop',
   'gitkraken_gitkraken.desktop',
   'monkeytype.desktop',
