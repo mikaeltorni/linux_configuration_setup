@@ -4,7 +4,7 @@
 
 - If the Purple Cross cursor does not appear immediately everywhere, restart affected applications. Some Wayland and XWayland clients cache cursor themes after startup.
 - The installer writes `~/.local/share/icons/default/index.theme` and `~/.icons/default/index.theme`, then links `~/.icons/PurpleCrossDefault` to the generated theme so applications that read Xcursor defaults outside GNOME GSettings can load it.
-- GitKraken, SmartGit, Spotify, EasyEffects, Albert, Cursor, and the other application
+- GitKraken, Spotify, EasyEffects, Albert, Cursor, and the other application
   launchers use the master menu's `[S]` selection as their single startup
   authority. The reconciler removes obsolete legacy aliases to prevent duplicate
   launches, but only for applications the current run manages.

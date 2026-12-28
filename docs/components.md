@@ -26,7 +26,7 @@ The settings below are applied after the base packages are installed.
   each active output and clears Mutter's experimental VRR setting. The
   selected rate may use another resolution. Outputs already running at their
   fastest rate keep their mode. On Wayland, enables Mutter VRR.
-- **Autostart applications**: Spotify, GitKraken, SmartGit, EasyEffects, and Kitty
+- **Autostart applications**: Spotify, GitKraken, EasyEffects, and Kitty
 - **Seagate disks**: Mount present volumes whose labels start with `Seagate` at graphical login through UDisks, using the same `/media/$USER/<label>` path as Files. Missing disks are skipped.
 - **App workspace rules** are installed by `linux_workspaces_setup`, the sole owner of `app-rules@local`.
 - **Active-monitor placement**: Uses the standalone owner when available, with a bundled fallback. Both paths install `~/.local/bin/pin-window-to-active-monitor.sh`, a runtime helper that moves a window to the monitor containing the mouse pointer. The open-kitty-and-sort hotkey (`linux_hotkey_window_tools`) calls it so newly-launched kitty windows stay on the active monitor even when the workspace is crowded and GNOME would have placed them on a different display.
