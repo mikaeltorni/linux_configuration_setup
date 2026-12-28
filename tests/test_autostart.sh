@@ -109,33 +109,33 @@ assert_file_missing \
   "$TARGET_HOME/.config/autostart/gitkraken_gitkraken.desktop" \
   "clearing GitKraken [S] should remove its managed launcher"
 
-# SmartGit uses the same generic [S] reconciliation path as GitKraken.
-printf '[Desktop Entry]\nName=SmartGit\nExec=/opt/smartgit/bin/smartgit.sh %%U\n' \
-  >"$TARGET_HOME/.local/share/applications/smartgit.desktop"
-MANAGED_STARTUP_APPS='smartgit.desktop'
-SELECTED_STARTUP_APPS='smartgit.desktop'
+# Example uses the same generic [S] reconciliation path as GitKraken.
+printf '[Desktop Entry]\nName=Example\nExec=/opt/example/bin/example.sh %%U\n' \
+  >"$TARGET_HOME/.local/share/applications/example.desktop"
+MANAGED_STARTUP_APPS='example.desktop'
+SELECTED_STARTUP_APPS='example.desktop'
 configure_selected_app_autostart
 assert_file_exists \
-  "$TARGET_HOME/.config/autostart/smartgit.desktop" \
-  "SmartGit [S] should install its desktop launcher"
+  "$TARGET_HOME/.config/autostart/example.desktop" \
+  "Example [S] should install its desktop launcher"
 assert_grep '^X-GNOME-Autostart-enabled=true$' \
-  "$TARGET_HOME/.config/autostart/smartgit.desktop" \
-  "SmartGit [S] should enable GNOME autostart"
+  "$TARGET_HOME/.config/autostart/example.desktop" \
+  "Example [S] should enable GNOME autostart"
 SELECTED_STARTUP_APPS=''
 configure_selected_app_autostart
 assert_file_missing \
-  "$TARGET_HOME/.config/autostart/smartgit.desktop" \
-  "clearing SmartGit [S] should remove its managed launcher"
+  "$TARGET_HOME/.config/autostart/example.desktop" \
+  "clearing Example [S] should remove its managed launcher"
 
 # Regression: a run whose metadata covers only part of the user's selection
 # must not delete the startup apps it does not manage. A single-component or
-# subset run (how the SmartGit change was verified) once wiped every other
+# subset run once wiped every other
 # selected launcher and dropped it from the state file for good.
 printf '[Desktop Entry]\nName=Spotify\nExec=/snap/bin/spotify %%U\n' \
   >"$TARGET_HOME/.local/share/applications/spotify_spotify.desktop"
 printf '[Desktop Entry]\nName=Zeta\nExec=zeta\n' \
   >"$TARGET_HOME/.local/share/applications/zeta.desktop"
-MANAGED_STARTUP_APPS='smartgit.desktop;spotify.desktop|spotify_spotify.desktop;zeta.desktop'
+MANAGED_STARTUP_APPS='example.desktop;spotify.desktop|spotify_spotify.desktop;zeta.desktop'
 SELECTED_STARTUP_APPS='spotify.desktop|spotify_spotify.desktop;zeta.desktop'
 configure_selected_app_autostart
 assert_file_exists \
@@ -145,13 +145,13 @@ assert_file_exists \
   "$TARGET_HOME/.config/autostart/zeta.desktop" \
   "full run should install the Zeta launcher"
 
-# Now reconcile with SmartGit-only metadata, exactly like the narrow run that
-# broke login startup: Spotify and Albert are out of scope and must survive.
-MANAGED_STARTUP_APPS='smartgit.desktop'
-SELECTED_STARTUP_APPS='smartgit.desktop'
+# Now reconcile with Example-only metadata, exactly like the narrow run that
+# broke login startup: Spotify and Zeta are out of scope and must survive.
+MANAGED_STARTUP_APPS='example.desktop'
+SELECTED_STARTUP_APPS='example.desktop'
 configure_selected_app_autostart
 assert_file_exists \
-  "$TARGET_HOME/.config/autostart/smartgit.desktop" \
+  "$TARGET_HOME/.config/autostart/example.desktop" \
   "narrow run should install its own selected launcher"
 assert_file_exists \
   "$TARGET_HOME/.config/autostart/spotify_spotify.desktop" \
@@ -160,7 +160,7 @@ assert_file_exists \
   "$TARGET_HOME/.config/autostart/zeta.desktop" \
   "narrow run must not delete an unmanaged Zeta startup entry"
 selected_list="$(list_selected_app_autostart)"
-for survivor in spotify_spotify.desktop zeta.desktop smartgit.desktop; do
+for survivor in spotify_spotify.desktop zeta.desktop example.desktop; do
   grep -qx "$survivor" <<<"$selected_list" || {
     printf 'FAIL: narrow run dropped %s from the persisted selection\n' "$survivor" >&2
     exit 1
@@ -181,7 +181,7 @@ if [ "$duplicate_count" != "1" ]; then
 fi
 # A full run that still manages those apps stays authoritative: clearing [S]
 # for everything removes them.
-MANAGED_STARTUP_APPS='smartgit.desktop;spotify.desktop|spotify_spotify.desktop;zeta.desktop'
+MANAGED_STARTUP_APPS='example.desktop;spotify.desktop|spotify_spotify.desktop;zeta.desktop'
 SELECTED_STARTUP_APPS=''
 configure_selected_app_autostart
 assert_file_missing \
@@ -191,8 +191,8 @@ assert_file_missing \
   "$TARGET_HOME/.config/autostart/zeta.desktop" \
   "a run that manages Zeta must still honor a cleared [S]"
 assert_file_missing \
-  "$TARGET_HOME/.config/autostart/smartgit.desktop" \
-  "a run that manages SmartGit must still honor a cleared [S]"
+  "$TARGET_HOME/.config/autostart/example.desktop" \
+  "a run that manages Example must still honor a cleared [S]"
 
 # Legacy setup-chain aliases are cleared only by a run that manages the app
 # that superseded them, and are otherwise left alone.
