@@ -47,7 +47,7 @@ This project configures an existing desktop. It does not install your applicatio
 - **Tested on:** Ubuntu 24.04.5 LTS (x86_64) with GNOME Shell 46 on X11, in a virtual machine. The GNOME, Kitty and tmux defaults were applied and detected on two consecutive runs.
 - A running GNOME session for the user being configured.
 - Bash and Python 3. Kitty and tmux are needed only for their own components.
-- Some components build a small Rust helper. They need Cargo, or Docker/Podman when Cargo is missing.
+- Some components build a small Rust helper with Cargo. Without Cargo, the installer reuses a current copy in `dist/` or builds with Docker or Podman. If neither engine is available, it can reuse a current executable in `target/release/`. A failed build or copy stops installation and leaves the previous helper intact.
 - `xcursorgen` for the cursor theme, and internet access for components that download a pinned release.
 - `sudo` only for system-wide settings. No accounts or API keys are needed.
 
