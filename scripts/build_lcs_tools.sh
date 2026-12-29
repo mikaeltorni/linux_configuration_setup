@@ -57,6 +57,7 @@ parse_build_args() {
 # Compile and copy the selected binary using the invoker's established toolchain.
 # Parameters: none; BIN_NAME selects the target. Returns: build/install status.
 build_with_cargo() {
+  printf "build_with_cargo parameters=none\n" >&2
   log "Building with local cargo…"
   (
     cd "$REPO_ROOT"
@@ -64,14 +65,17 @@ build_with_cargo() {
     mkdir -p "$DIST_DIR"
     install -m 0755 "${CARGO_TARGET_DIR:-target}/release/$BIN_NAME" "$DIST_BIN"
   )
+  printf "build_with_cargo status=0\n" >&2
 }
 
 # Compile and copy the selected binary using the existing container fallback.
 # Parameters: none; BIN_NAME selects the target. Returns: build/install status.
 build_with_container() {
+  printf "build_with_container parameters=none\n" >&2
   local engine
   engine="$(container_engine)" || {
     log "Neither docker nor podman is available for containerized build."
+    printf "build_with_container status=1\n" >&2
     return 1
   }
   log "Building with $engine ($RUST_IMAGE)…"
@@ -84,12 +88,16 @@ build_with_container() {
     -w /src \
     "$RUST_IMAGE" \
     cargo build --locked --release --bin "$BIN_NAME"
-  install -m 0755 "$TARGET_BIN" "$DIST_BIN"
+  local status=0
+  install -m 0755 "$TARGET_BIN" "$DIST_BIN" || status=$?
+  printf "build_with_container status=%s\n" "$status" >&2
+  return "$status"
 }
 
 # Build and validate the selected command through the existing preference order.
 # Parameters: none; parsed globals identify paths. Returns: build/install status.
 build_release() {
+  printf "build_release parameters=none\n" >&2
   if ensure_cargo_on_path; then
     build_with_cargo
   elif dist_is_fresh; then
@@ -122,6 +130,7 @@ build_release() {
   else
     log "Ready: $DIST_BIN"
   fi
+  printf "build_release status=0\n" >&2
 }
 
 # Parse complete raw tokens and delegate compilation/delivery.
