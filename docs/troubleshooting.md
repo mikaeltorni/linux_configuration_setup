@@ -16,8 +16,7 @@
   `~/.local/state/linux-configuration-setup/selected-app-autostart.list`. Pass
   the complete managed superset whenever you want cleared `[S]` markers to
   actually remove launchers.
-- On X11, load newly installed GNOME Shell extension code with the in-place
-  `Alt+F2` → `r` reload. On Wayland, activation requires a new graphical login.
+- Log out and back in to load new extensions. On X11, the installed `~/.local/bin/gnome-shell-reload` helper can also reload Shell in place after an audible warning.
 - PWAs (Monkeytype, ChatGPT, Claude, etc.) are installed manually from Chrome — this repo no longer creates their desktop entries, icons, or autostart files. Once you have installed a PWA, the `app-rules@local` extension assigns its window to the mapped workspace. Monkeytype is excluded from pointer-monitor placement so that pin can keep it on monitor 2. If a PWA does not land on its workspace, verify the extension is enabled and that the PWA's window class matches a rule.
 - `bash install.sh --select dash_to_panel` installs the pinned v73 release
   (the downloaded zip must match the mandatory pinned sha256

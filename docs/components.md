@@ -253,8 +253,7 @@ backup and do not rewrite an already-correct file. When GDM is active, the
 installer runs `systemctl kill --kill-who=main --signal=HUP gdm.service` as root.
 GDM's SIGHUP handler rereads settings without restarting GDM or GNOME Shell
 ([GDM 46 source](https://github.com/GNOME/gdm/blob/46.2/daemon/main.c)).
-Log out and back in when ready to use X11. `Alt+F2`, `r` only reloads an existing
-X11 Shell; it cannot convert a running Wayland session into X11.
+Log out and back in when ready to use X11. A Shell reload cannot change the session type.
 
 A sudo-free run saves and verifies the target user's Ubuntu Xorg choice through
 AccountsService (`Session=ubuntu-xorg`, `XSession=ubuntu-xorg`, `SessionType=x11`):

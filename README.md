@@ -2,6 +2,8 @@
 
 This repository is part of [Mt_stack](https://github.com/mikaeltorni/mt_stack), a collection of independent Linux setup projects.
 
+`kitty_defaults` needs `terminal` and `tmux_defaults` needs `tmux` from [Linux Installations Setup](https://github.com/mikaeltorni/linux_installations_setup). MT Stack reuses detected prerequisites and installs and verifies missing ones before applying your selection.
+
 Linux Configuration Setup is an Ubuntu GNOME desktop configuration installer for users who
 want repeatable appearance, autostart, Kitty, and tmux settings.
 Pick the settings you want from a menu or by ID, run the installer again whenever you like, and get the same desktop each time.
