@@ -54,6 +54,21 @@ parse_build_args() {
   done
 }
 
+# Publish a complete executable without overwriting a working copy on failure.
+# Parameters: $1 - built binary path.
+# Returns: zero after atomic replacement, nonzero on staging or rename failure.
+publish_binary() (
+  printf 'publish_binary source=%s\n' "$1" >&2
+  local staged
+  mkdir -p "$DIST_DIR"
+  staged="$(mktemp "$DIST_DIR/.$BIN_NAME.XXXXXXXX")"
+  trap 'rm -f -- "$staged"' EXIT
+  install -m 0755 "$1" "$staged"
+  mv -fT -- "$staged" "$DIST_BIN"
+  trap - EXIT
+  printf 'publish_binary status=0\n' >&2
+)
+
 # Compile and copy the selected binary using the invoker's established toolchain.
 # Parameters: none; BIN_NAME selects the target. Returns: build/install status.
 build_with_cargo() {
@@ -62,22 +77,17 @@ build_with_cargo() {
   (
     cd "$REPO_ROOT"
     cargo build --locked --release --bin "$BIN_NAME"
-    mkdir -p "$DIST_DIR"
-    install -m 0755 "${CARGO_TARGET_DIR:-target}/release/$BIN_NAME" "$DIST_BIN"
+    publish_binary "${CARGO_TARGET_DIR:-target}/release/$BIN_NAME"
   )
   printf "build_with_cargo status=0\n" >&2
 }
 
 # Compile and copy the selected binary using the existing container fallback.
-# Parameters: none; BIN_NAME selects the target. Returns: build/install status.
+# Parameters: $1 - available engine selected by the caller.
+# Returns: zero after building and publishing the selected binary.
 build_with_container() {
-  printf "build_with_container parameters=none\n" >&2
-  local engine
-  engine="$(container_engine)" || {
-    log "Neither docker nor podman is available for containerized build."
-    printf "build_with_container status=1\n" >&2
-    return 1
-  }
+  printf "build_with_container engine=%s\n" "$1" >&2
+  local engine="$1"
   log "Building with $engine ($RUST_IMAGE)…"
   mkdir -p "$DIST_DIR" "$REPO_ROOT/target"
   "$engine" run --rm \
@@ -87,32 +97,30 @@ build_with_container() {
     -v "$REPO_ROOT:/src:rw" \
     -w /src \
     "$RUST_IMAGE" \
-    cargo build --locked --release --bin "$BIN_NAME"
-  local status=0
-  install -m 0755 "$TARGET_BIN" "$DIST_BIN" || status=$?
-  printf "build_with_container status=%s\n" "$status" >&2
-  return "$status"
+    cargo build --locked --release --bin "$BIN_NAME" || exit $?
+  publish_binary "$TARGET_BIN"
+  printf "build_with_container status=0\n" >&2
 }
 
 # Build and validate the selected command through the existing preference order.
 # Parameters: none; parsed globals identify paths. Returns: build/install status.
 build_release() {
   printf "build_release parameters=none\n" >&2
+  local engine newer
   if ensure_cargo_on_path; then
     build_with_cargo
   elif dist_is_fresh; then
     log "Using existing $DIST_BIN (cargo unavailable; sources not newer)"
-  elif build_with_container; then
-    :
+  elif engine="$(container_engine)"; then
+    build_with_container "$engine"
   elif have_binary "$TARGET_BIN"; then
-    if find "$REPO_ROOT/src" "$REPO_ROOT/Cargo.toml" "$REPO_ROOT/Cargo.lock" \
-         -type f -newer "$TARGET_BIN" 2>/dev/null | head -1 | grep -q .; then
+    if ! newer="$(find "$REPO_ROOT/src" "$REPO_ROOT/Cargo.toml" "$REPO_ROOT/Cargo.lock" \
+         -type f -newer "$TARGET_BIN" -print -quit)" || [[ -n $newer ]]; then
       log "Cannot promote stale $TARGET_BIN (sources are newer; install cargo or docker/podman)."
       exit 1
     fi
     log "WARNING: promoting existing $TARGET_BIN without rebuild (no cargo/container)"
-    mkdir -p "$DIST_DIR"
-    install -m 0755 "$TARGET_BIN" "$DIST_BIN"
+    publish_binary "$TARGET_BIN"
   else
     log "Cannot build $BIN_NAME: install cargo (rustup or apt install cargo) or docker/podman."
     exit 1
